@@ -3755,57 +3755,7 @@
       `).join('');
     };
 
-    const _origBuySubwayPlan = window.buySubwayPlan;
-    window.buySubwayPlan = async function(planName, price, daily, days) {
-      const phone = getMyPlansPhoneKey();
-      const planRecord = {
-        id: 'plan_' + Date.now(),
-        planName,
-        price: Number(price || 0),
-        daily: Number(daily || 0),
-        days: Math.max(1, Number(days || 1)),
-        remainingDays: Math.max(1, Number(days || 1)),
-        earnedSoFar: 0,
-        boughtAt: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true })
-      };
-
-      const res = await (async () => {
-        try {
-          const r = await fetch('/api/buy-plan', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phone, planName, price: planRecord.price, daily: planRecord.daily, days: planRecord.days })
-          });
-          const data = await r.json().catch(() => ({}));
-          return { ok: r.ok && data && data.ok !== false, data };
-        } catch (err) {
-          return { ok: false, error: err.message };
-        }
-      })();
-
-      if (res.ok) {
-        saveLocalMyPlan(phone, planRecord);
-        try {
-          const dbUrl = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL) || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
-          await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}/plans/${encodeURIComponent(planRecord.id)}.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(planRecord)
-          }).catch(() => {});
-        } catch (_) {}
-        showToast(`${planName} activated! Daily income at 12:00 AM.`);
-        renderMyPlans();
-        if (typeof syncSubwayFromFirebase === 'function') syncSubwayFromFirebase();
-        return;
-      }
-
-      if (res.error) {
-        showToast('Network error: ' + res.error);
-      } else {
-        showToast(res.data?.error || 'Purchase failed');
-      }
-    };
-
+    // My plans rendering is already wired inside executeSubwayPlanPurchase, goTab, and syncSubwayFromFirebase.
     const _origGoTab = window.goTab;
     if (typeof _origGoTab === 'function') {
       window.goTab = function(tab, save = true) {
