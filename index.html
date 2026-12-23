@@ -2074,7 +2074,7 @@
         <span style="font-size:18px;color:var(--muted);">›</span>
       </div>
 
-      <button class="btn-3d" onclick="showToast('Please add Bank/UPI details first')">🔒 Withdraw</button>
+      <button id="withdraw-submit-btn" class="btn-3d" onclick="submitWithdraw()">🔒 Withdraw</button>
     </section>
 
     <!-- ========== HISTORY SCREEN ========== -->
@@ -4312,6 +4312,326 @@
       }
 
       restoreBankFromStorageAndFirebase();
+    })();
+
+
+    // ===== REAL WITHDRAWAL FLOW (SAVED BANK + FIREBASE RTDB + BALANCE & STATS) =====
+    (function wireRealWithdrawFlow() {
+      const DB = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL)
+        || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+      function getWdPhone() {
+        try {
+          const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+          return String(
+            authUser?.phone ||
+            localStorage.getItem('subway_auth_phone') ||
+            localStorage.getItem('solar_app_session_v1') ||
+            localStorage.getItem('subway_user_phone') ||
+            '3123123123'
+          ).replace(/\D/g, '') || '3123123123';
+        } catch (_) {
+          return '3123123123';
+        }
+      }
+
+      function getSavedBank(phone) {
+        try {
+          const all = JSON.parse(localStorage.getItem('subway_bank_accounts_v1') || '{}');
+          if (all[phone] && all[phone].accountNumber) return all[phone];
+          if (all['__default__'] && all['__default__'].accountNumber) return all['__default__'];
+        } catch (_) {}
+        return null;
+      }
+
+      function readLocalWithdrawals(phone) {
+        try {
+          const all = JSON.parse(localStorage.getItem('subway_withdrawals_v1') || '{}');
+          return Array.isArray(all[phone]) ? all[phone] : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function writeLocalWithdrawals(phone, list) {
+        try {
+          const all = JSON.parse(localStorage.getItem('subway_withdrawals_v1') || '{}');
+          all[phone] = list;
+          localStorage.setItem('subway_withdrawals_v1', JSON.stringify(all));
+        } catch (_) {}
+      }
+
+      function getCurrentWithdrawableBalance() {
+        const wdHero = document.querySelector('#screen-withdraw .hero-green-card div:last-child');
+        const heroVal = Number(String(wdHero?.textContent || '').replace(/[^0-9.]/g, ''));
+        if (Number.isFinite(heroVal) && heroVal > 0) return heroVal;
+
+        const balRows = document.querySelectorAll('#screen-account .bal-row strong');
+        if (balRows[1]) {
+          const rowVal = Number(String(balRows[1].textContent || '').replace(/[^0-9.]/g, ''));
+          if (Number.isFinite(rowVal)) return rowVal;
+        }
+        return 0;
+      }
+
+      function applyWithdrawBalanceUI(newBal) {
+        const val = Math.max(0, Number(newBal || 0));
+        const wdHero = document.querySelector('#screen-withdraw .hero-green-card div:last-child');
+        if (wdHero) wdHero.textContent = '₹' + val.toLocaleString('en-IN');
+
+        const balRows = document.querySelectorAll('#screen-account .bal-row strong');
+        if (balRows[1]) balRows[1].textContent = '₹' + val.toLocaleString('en-IN');
+
+        const flipBal = document.getElementById('flip-withdrawable');
+        if (flipBal) flipBal.textContent = '₹' + val.toLocaleString('en-IN');
+      }
+
+      window.renderWithdrawalsUI = function(remoteList) {
+        const phone = getWdPhone();
+        const localList = readLocalWithdrawals(phone);
+        const merged = [];
+        const seen = new Set();
+
+        [...(Array.isArray(remoteList) ? remoteList : []), ...localList].forEach((item, idx) => {
+          if (!item || typeof item !== 'object') return;
+          const id = String(item.id || item.orderId || `wd_${idx}`);
+          if (seen.has(id)) return;
+          seen.add(id);
+          merged.push(item);
+        });
+
+        let received = 0;
+        let onTheWay = 0;
+        let totalTax = 0;
+
+        merged.forEach(w => {
+          const amt = Number(w.amount || 0);
+          const tax = Number(w.tax ?? Math.round(amt * 0.10));
+          const st = String(w.status || 'Pending').toLowerCase();
+          if (st === 'paid' || st === 'approved' || st === 'completed' || st === 'success') {
+            received += amt;
+            totalTax += tax;
+          } else if (st === 'pending' || st === 'processing') {
+            onTheWay += amt;
+          }
+        });
+
+        const wdSec = document.getElementById('screen-withdrawals');
+        if (wdSec) {
+          const cards = wdSec.querySelectorAll('.wd-stat-card strong');
+          if (cards[0]) cards[0].textContent = '₹' + received.toLocaleString('en-IN');
+          if (cards[1]) cards[1].textContent = '₹' + onTheWay.toLocaleString('en-IN');
+          if (cards[2]) cards[2].textContent = '₹' + totalTax.toLocaleString('en-IN');
+
+          const emptyCard = wdSec.querySelector('.empty-card');
+          let listWrap = document.getElementById('withdrawals-items-list');
+          if (!listWrap && emptyCard) {
+            listWrap = document.createElement('div');
+            listWrap.id = 'withdrawals-items-list';
+            emptyCard.parentNode.insertBefore(listWrap, emptyCard);
+          }
+          if (listWrap && emptyCard) {
+            if (!merged.length) {
+              listWrap.innerHTML = '';
+              emptyCard.style.display = 'block';
+            } else {
+              emptyCard.style.display = 'none';
+              listWrap.innerHTML = merged.map(w => {
+                const amt = Number(w.amount || 0);
+                const tax = Number(w.tax ?? Math.round(amt * 0.10));
+                const net = Number(w.netAmount ?? Math.max(0, amt - tax));
+                const st = String(w.status || 'Pending');
+                return `
+                  <div class="myplan-card" style="margin-bottom:10px;">
+                    <div class="myplan-top">
+                      <span class="myplan-name">₹${amt.toLocaleString('en-IN')}</span>
+                      <span class="myplan-badge">${st}</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--muted);">Net: ₹${net.toLocaleString('en-IN')} · Tax 10%: ₹${tax.toLocaleString('en-IN')}</div>
+                    <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${w.bankName || 'Bank'} •••• ${String(w.accountNumber || '').slice(-4)} · ${w.date || ''}</div>
+                  </div>`;
+              }).join('');
+            }
+          }
+        }
+
+        const latestBox = document.querySelector('#screen-withdraw .card[style*="No withdrawals yet"]');
+        if (latestBox && merged.length) {
+          const w = merged[0];
+          const amt = Number(w.amount || 0);
+          latestBox.style.textAlign = 'left';
+          latestBox.style.color = 'var(--text)';
+          latestBox.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:15px;">₹${amt.toLocaleString('en-IN')}</strong>
+              <span class="myplan-badge">${String(w.status || 'Pending')}</span>
+            </div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${w.bankName || 'Bank'} •••• ${String(w.accountNumber || '').slice(-4)} · ${w.date || ''}</div>`;
+        }
+      };
+
+      window.submitWithdraw = async function() {
+        const phone = getWdPhone();
+        const amt = Number(document.getElementById('withdraw-amount')?.value || 0);
+        const minAmt = Number(window.__SUBWAY_MIN_WITHDRAW || 190);
+
+        let bank = getSavedBank(phone);
+        if (!bank) {
+          try {
+            const res = await fetch(`${DB}/users/${encodeURIComponent(phone)}/bank.json`);
+            if (res.ok) {
+              const remoteBank = await res.json();
+              if (remoteBank && remoteBank.accountNumber) {
+                bank = remoteBank;
+                if (typeof window.applySubwayBankUI === 'function') window.applySubwayBankUI(bank);
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (!bank || !bank.accountNumber || !bank.ifsc) {
+          showToast('Please add Bank/UPI details first');
+          if (typeof openBankSheet === 'function') openBankSheet();
+          return;
+        }
+
+        if (!Number.isFinite(amt) || amt < minAmt) {
+          showToast(`Minimum withdrawal is ₹${minAmt.toLocaleString('en-IN')}`);
+          return;
+        }
+
+        const avail = getCurrentWithdrawableBalance();
+        if (avail > 0 && amt > avail) {
+          showToast('Insufficient withdrawable balance');
+          return;
+        }
+
+        const btn = document.getElementById('withdraw-submit-btn');
+        const origText = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.classList.add('loading');
+          btn.innerHTML = `<span class="btn-mini-spinner"></span> Submitting...`;
+        }
+
+        const id = `WD_${phone}_${Date.now()}`;
+        const tax = Math.round(amt * 0.10);
+        const netAmount = Math.max(0, amt - tax);
+        const record = {
+          id,
+          orderId: id,
+          phone,
+          user: phone,
+          amount: amt,
+          tax,
+          netAmount,
+          holder: bank.holder || 'Rsgha',
+          bankName: bank.bankName || 'Bank Account',
+          accountNumber: String(bank.accountNumber),
+          ifsc: String(bank.ifsc),
+          date: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true }),
+          status: 'Pending'
+        };
+
+        const existingLocal = readLocalWithdrawals(phone);
+        existingLocal.unshift(record);
+        writeLocalWithdrawals(phone, existingLocal);
+
+        const nextBal = Math.max(0, avail - amt);
+        applyWithdrawBalanceUI(nextBal);
+
+        try {
+          await fetch(`${DB}/withdrawals/${encodeURIComponent(id)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(record)
+          });
+
+          try {
+            const uRes = await fetch(`${DB}/users/${encodeURIComponent(phone)}.json`);
+            const uData = uRes.ok ? await uRes.json() : null;
+            if (uData && typeof uData === 'object') {
+              const curBal = Number(uData.balance || 0);
+              const curWd = Number(uData.totalWithdrawn || 0);
+              await fetch(`${DB}/users/${encodeURIComponent(phone)}.json`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  balance: Math.max(0, curBal - amt),
+                  totalWithdrawn: curWd + amt
+                })
+              });
+            }
+          } catch (_) {}
+        } catch (_) {}
+
+        try {
+          await fetch('/api/telegram-notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              eventType: 'withdraw',
+              phone,
+              amount: amt,
+              extra: {
+                id,
+                bankName: record.bankName,
+                accountNumber: record.accountNumber,
+                ifsc: record.ifsc,
+                netAmount
+              }
+            })
+          });
+        } catch (_) {}
+
+        window.renderWithdrawalsUI(existingLocal);
+        showToast('Withdrawal request submitted!');
+
+        if (btn) {
+          btn.classList.remove('loading');
+          btn.innerHTML = origText || '🔒 Withdraw';
+        }
+      };
+
+      const wdSec = document.getElementById('screen-withdraw');
+      if (wdSec) {
+        const btns = wdSec.querySelectorAll('button.btn-3d');
+        const lastBtn = btns[btns.length - 1];
+        if (lastBtn) {
+          lastBtn.id = 'withdraw-submit-btn';
+          lastBtn.setAttribute('onclick', 'submitWithdraw()');
+        }
+      }
+
+      async function restoreWithdrawalsFromFirebase() {
+        const phone = getWdPhone();
+        const localList = readLocalWithdrawals(phone);
+        window.renderWithdrawalsUI(localList);
+        try {
+          const res = await fetch(`${DB}/withdrawals.json`);
+          if (res.ok) {
+            const obj = await res.json();
+            if (obj && typeof obj === 'object') {
+              const list = Object.values(obj).filter(w => w && String(w.phone || w.user || '').replace(/\D/g, '') === phone);
+              if (list.length) {
+                list.sort((a, b) => String(b.id || '').localeCompare(String(a.id || '')));
+                window.renderWithdrawalsUI(list);
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
+      const origGoTab = window.goTab;
+      if (typeof origGoTab === 'function') {
+        window.goTab = function(tab, save = true) {
+          origGoTab(tab, save);
+          if (tab === 'withdraw' || tab === 'withdrawals') {
+            restoreWithdrawalsFromFirebase();
+          }
+        };
+      }
+
+      restoreWithdrawalsFromFirebase();
     })();
 
   </script>
