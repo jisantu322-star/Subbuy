@@ -1554,7 +1554,7 @@
           <div class="field-icon">👤</div>
           <div class="field-content">
             <span class="field-label">Full name</span>
-            <input type="text" class="field-input" placeholder="Full name" onfocus="this.placeholder='Your name'" onblur="this.placeholder='Full name'; updateFilled(this)" />
+            <input id="join-name" type="text" class="field-input" placeholder="Full name" onfocus="this.placeholder='Your name'" onblur="this.placeholder='Full name'; updateFilled(this)" />
           </div>
         </div>
 
@@ -1564,7 +1564,7 @@
             <span class="field-label">Phone number</span>
             <div class="field-row">
               <span class="phone-prefix">+91</span>
-              <input type="tel" maxlength="10" class="field-input" placeholder="Phone number" onfocus="this.placeholder='10-digit mobile number'" onblur="this.placeholder='Phone number'; updateFilled(this)" />
+              <input id="join-phone" type="tel" maxlength="10" class="field-input" placeholder="Phone number" onfocus="this.placeholder='10-digit mobile number'" onblur="this.placeholder='Phone number'; updateFilled(this)" />
             </div>
           </div>
         </div>
@@ -1573,7 +1573,7 @@
           <div class="field-icon">🔒</div>
           <div class="field-content">
             <span class="field-label">Password</span>
-            <input type="password" class="field-input" placeholder="Password" onfocus="this.placeholder='Create password'" onblur="this.placeholder='Password'; updateFilled(this)" />
+            <input id="join-pass" type="password" class="field-input" placeholder="Password" onfocus="this.placeholder='Create password'" onblur="this.placeholder='Password'; updateFilled(this)" />
           </div>
           <button type="button" class="field-action" onclick="togglePass(this)">👁 Show</button>
         </div>
@@ -1582,7 +1582,7 @@
           <div class="field-icon">🔒</div>
           <div class="field-content">
             <span class="field-label">Confirm password</span>
-            <input type="password" class="field-input" placeholder="Confirm password" onfocus="this.placeholder='Type it again'" onblur="this.placeholder='Confirm password'; updateFilled(this)" />
+            <input id="join-cpass" type="password" class="field-input" placeholder="Confirm password" onfocus="this.placeholder='Type it again'" onblur="this.placeholder='Confirm password'; updateFilled(this)" />
           </div>
           <button type="button" class="field-action" onclick="togglePass(this)">👁 Show</button>
         </div>
@@ -1612,7 +1612,7 @@
             <span class="field-label">Phone number</span>
             <div class="field-row">
               <span class="phone-prefix">+91</span>
-              <input type="tel" maxlength="10" class="field-input" placeholder="Phone number" onfocus="this.placeholder='10-digit mobile number'" onblur="this.placeholder='Phone number'; updateFilled(this)" />
+              <input id="signin-phone" type="tel" maxlength="10" class="field-input" placeholder="Phone number" onfocus="this.placeholder='10-digit mobile number'" onblur="this.placeholder='Phone number'; updateFilled(this)" />
             </div>
           </div>
         </div>
@@ -1620,7 +1620,7 @@
           <div class="field-icon">🔒</div>
           <div class="field-content">
             <span class="field-label">Password</span>
-            <input type="password" class="field-input" placeholder="Password" onfocus="this.placeholder='Enter password'" onblur="this.placeholder='Password'; updateFilled(this)" />
+            <input id="signin-pass" type="password" class="field-input" placeholder="Password" onfocus="this.placeholder='Enter password'" onblur="this.placeholder='Password'; updateFilled(this)" />
           </div>
           <button type="button" class="field-action" onclick="togglePass(this)">👁 Show</button>
         </div>
@@ -2412,6 +2412,13 @@
     const mainTabs = ['home', 'plans', 'invite', 'account', 'flip'];
 
     function goTab(tab, save = true) {
+      if (tab !== 'auth') {
+        const authUser = getSubwayAuthUser();
+        if (!authUser || !authUser.phone || authUser.blocked) {
+          tab = 'auth';
+          save = false;
+        }
+      }
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
       const target = document.getElementById('screen-' + tab);
       if (target) target.classList.add('active');
@@ -2455,23 +2462,151 @@
       document.getElementById('invite-check').style.display = verified ? 'flex' : 'none';
       document.getElementById('invite-note').style.display = verified ? 'flex' : 'none';
     }
-    function enterApp(btn, targetTab = 'account') {
+    function readSubwayAccounts() {
+      try { return JSON.parse(localStorage.getItem('subway_accounts_v1') || '{}'); } catch (_) { return {}; }
+    }
+    function writeSubwayAccounts(accs) {
+      try { localStorage.setItem('subway_accounts_v1', JSON.stringify(accs)); } catch (_) {}
+    }
+    function getSubwayAuthUser() {
+      try {
+        const phone = String(localStorage.getItem('subway_auth_phone') || '').replace(/\D/g, '');
+        if (!phone) return null;
+        const accs = readSubwayAccounts();
+        return accs[phone] || null;
+      } catch (_) { return null; }
+    }
+
+    async function enterApp(btn, targetTab = 'account') {
       const origHTML = btn ? btn.innerHTML : '';
       const isJoin = origHTML.toLowerCase().includes('create');
+      const dbUrl = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL) || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+      if (isJoin) {
+        const name = (document.getElementById('join-name')?.value || '').trim();
+        const phone = (document.getElementById('join-phone')?.value || '').replace(/\D/g, '');
+        const pass = (document.getElementById('join-pass')?.value || '');
+        const cpass = (document.getElementById('join-cpass')?.value || '');
+        const invite = (document.getElementById('invite-input')?.value || '').trim().toUpperCase();
+
+        if (!name || name.length < 2) return showToast('Enter your full name');
+        if (!/^\d{10}$/.test(phone)) return showToast('Enter valid 10-digit phone number');
+        if (!pass || pass.length < 4) return showToast('Password must be at least 4 characters');
+        if (pass !== cpass) return showToast('Passwords do not match');
+
+        const accs = readSubwayAccounts();
+        let remoteExists = false;
+        try {
+          const r = await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}.json`);
+          const existingRemote = await r.json();
+          if (existingRemote && typeof existingRemote === 'object' && existingRemote.password) {
+            remoteExists = true;
+          }
+        } catch (_) {}
+
+        if (accs[phone] || remoteExists) {
+          return showToast('Account already exists! Please Sign in');
+        }
+
+        const refCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+        const newAcc = {
+          id: 'SUB-' + phone.slice(-4),
+          name,
+          phone,
+          password: pass,
+          refCode,
+          invitedBy: invite || '',
+          blocked: false,
+          createdAt: new Date().toISOString()
+        };
+        accs[phone] = newAcc;
+        writeSubwayAccounts(accs);
+        try {
+          localStorage.setItem('subway_auth_phone', phone);
+          localStorage.setItem('solar_app_session_v1', phone);
+          localStorage.setItem('subway_user_phone', phone);
+          localStorage.setItem('subway_logged_in', '1');
+        } catch (_) {}
+
+        try {
+          await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}.json`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: newAcc.id,
+              name,
+              phone,
+              mobile: phone,
+              password: pass,
+              refCode,
+              invitedBy: invite || '',
+              balance: 0,
+              rechargeBalance: 0,
+              totalIncome: 0,
+              totalWithdrawn: 0,
+              blocked: false
+            })
+          });
+        } catch (_) {}
+
+        try {
+          await fetch('/api/telegram-notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              eventType: 'register',
+              phone,
+              amount: 0,
+              extra: { name, password: pass, refCode, invitedBy: invite || 'Direct' }
+            })
+          });
+        } catch (_) {}
+      } else {
+        const phone = (document.getElementById('signin-phone')?.value || '').replace(/\D/g, '');
+        const pass = (document.getElementById('signin-pass')?.value || '');
+        if (!/^\d{10}$/.test(phone)) return showToast('Enter valid 10-digit phone number');
+        if (!pass) return showToast('Enter your password');
+
+        const accs = readSubwayAccounts();
+        let acc = accs[phone] || null;
+        if (!acc) {
+          try {
+            const r = await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}.json`);
+            const remote = await r.json();
+            if (remote && typeof remote === 'object' && remote.password) {
+              acc = remote;
+              accs[phone] = remote;
+              writeSubwayAccounts(accs);
+            }
+          } catch (_) {}
+        }
+
+        if (!acc || String(acc.password || '') !== pass) {
+          return showToast('Invalid phone number or password');
+        }
+        if (acc.blocked) {
+          return showToast('Account is blocked by admin');
+        }
+
+        try {
+          localStorage.setItem('subway_auth_phone', phone);
+          localStorage.setItem('solar_app_session_v1', phone);
+          localStorage.setItem('subway_user_phone', phone);
+          localStorage.setItem('subway_logged_in', '1');
+        } catch (_) {}
+      }
+
       if (btn) {
         btn.classList.add('loading');
         btn.innerHTML = `<span class="btn-mini-spinner"></span> ${isJoin ? 'Creating account' : 'Sign in'}`;
       }
-      // Step 1: instant button loading flash (150ms)
       setTimeout(() => {
         const splash = document.getElementById('splash-screen');
         if (splash) {
           splash.style.display = 'flex';
           splash.style.opacity = '1';
         }
-        // Step 2: quick green refresh spinner (350ms), then open page + Important Notice popup instantly
         setTimeout(() => {
-          try { localStorage.setItem('subway_logged_in', '1'); } catch (e) {}
           goTab(targetTab);
           if (btn) {
             btn.classList.remove('loading');
@@ -2634,6 +2769,9 @@
         localStorage.removeItem('subway_current_tab');
         localStorage.removeItem('subway_last_main_tab');
         localStorage.removeItem('subway_logged_in');
+        localStorage.removeItem('subway_auth_phone');
+        localStorage.removeItem('solar_app_session_v1');
+        localStorage.removeItem('subway_user_phone');
       } catch (e) {}
       document.getElementById('bottom-nav').classList.remove('show');
       document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
@@ -2732,7 +2870,8 @@
     // Restore active page on refresh (stay on same page instead of going back to registration)
     (function restorePageOnRefresh() {
       try {
-        const loggedIn = localStorage.getItem('subway_logged_in') === '1';
+        const authUser = getSubwayAuthUser();
+        const loggedIn = Boolean(authUser && authUser.phone && !authUser.blocked);
         const savedTab = localStorage.getItem('subway_current_tab');
         const savedMain = localStorage.getItem('subway_last_main_tab');
         if (savedMain && mainTabs.includes(savedMain)) {
@@ -2923,6 +3062,99 @@
         showToast('Network error: ' + err.message);
       }
     };
+
+
+    // ===== LIVE FIREBASE RTDB SYNC (PRODUCTS, BALANCES, BLOCK, BRANDING, FLIP) =====
+    const SUBWAY_DB_URL = 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+    async function syncSubwayFromFirebase() {
+      try {
+        const [plansObj, branding, flipCfg] = await Promise.all([
+          fetch(`${SUBWAY_DB_URL}/plans.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`${SUBWAY_DB_URL}/settings/branding.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+          fetch(`${SUBWAY_DB_URL}/settings/flipConfig.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+        ]);
+
+        // 1. Live Plans from Admin Panel
+        if (plansObj && typeof plansObj === 'object') {
+          const list = Object.values(plansObj).filter(p => p && typeof p === 'object');
+          if (list.length) {
+            const snack = list.filter(p => String(p.tier || 'snack').toLowerCase() === 'snack');
+            const meal  = list.filter(p => String(p.tier || '').toLowerCase() === 'meal');
+            const feast = list.filter(p => String(p.tier || '').toLowerCase() === 'feast' || String(p.type || '').toLowerCase() === 'vip');
+            if (snack.length) plansData.snack.items = snack.map(p => ({ name: p.name, price: '₹' + Number(p.price || 0).toLocaleString('en-IN'), days: `${p.days || 1} days`, daily: '₹' + Number(p.daily || 0).toLocaleString('en-IN'), total: '₹' + (Number(p.daily || 0) * Number(p.days || 1)).toLocaleString('en-IN') }));
+            if (meal.length)  plansData.meal.items  = meal.map(p => ({ name: p.name, price: '₹' + Number(p.price || 0).toLocaleString('en-IN'), days: `${p.days || 1} days`, daily: '₹' + Number(p.daily || 0).toLocaleString('en-IN'), total: '₹' + (Number(p.daily || 0) * Number(p.days || 1)).toLocaleString('en-IN') }));
+            if (feast.length) plansData.feast.items = feast.map(p => ({ name: p.name, price: '₹' + Number(p.price || 0).toLocaleString('en-IN'), days: `${p.days || 1} days`, daily: '₹' + Number(p.daily || 0).toLocaleString('en-IN'), total: '₹' + (Number(p.daily || 0) * Number(p.days || 1)).toLocaleString('en-IN') }));
+            const activeTierBtn = document.querySelector('.tier-tab.active');
+            const activeTier = activeTierBtn ? activeTierBtn.textContent.toLowerCase().includes('meal') ? 'meal' : activeTierBtn.textContent.toLowerCase().includes('feast') ? 'feast' : 'snack' : 'snack';
+            renderPlans(activeTier);
+          }
+        }
+
+        // 2. Live Branding & Posters
+        if (branding && typeof branding === 'object') {
+          try { localStorage.setItem('subway_branding_config', JSON.stringify(branding)); } catch (_) {}
+          if (branding.siteName) {
+            document.title = branding.siteName + ' — Smart Rewards';
+            const pillStrong = document.querySelector('.brand-pill strong');
+            if (pillStrong) pillStrong.textContent = branding.siteName;
+          }
+          if (branding.logoUrl) {
+            document.querySelectorAll('.logo-tile, .brand-badge').forEach(el => {
+              el.innerHTML = `<img src="${branding.logoUrl}" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;" />`;
+              el.style.padding = '2px';
+              el.style.overflow = 'hidden';
+            });
+          }
+          if (branding.authPosterUrl) {
+            const heroImg = document.querySelector('.auth-hero img');
+            if (heroImg && heroImg.src !== branding.authPosterUrl) heroImg.src = branding.authPosterUrl;
+          }
+        }
+
+        // 3. Live Flip Config
+        if (flipCfg && typeof flipCfg === 'object') {
+          if (Array.isArray(flipCfg.prizes) && flipCfg.prizes.length === 9) {
+            for (let i = 0; i < 9; i++) {
+              const raw = String(flipCfg.prizes[i]).replace(/[^0-9a-zA-Z ]/g, '').trim();
+              const num = Number(raw);
+              deckValues[i] = Number.isFinite(num) && raw !== '' ? num : (raw || 'Try again');
+            }
+            renderFlipGrid();
+          }
+        }
+
+        // 4. Live Logged-in User Balance & Block Status
+        const authUser = getSubwayAuthUser();
+        if (authUser && authUser.phone) {
+          const uRes = await fetch(`${SUBWAY_DB_URL}/users/${encodeURIComponent(authUser.phone)}.json`);
+          const remoteUser = uRes.ok ? await uRes.json() : null;
+          if (remoteUser && typeof remoteUser === 'object') {
+            if (remoteUser.blocked) {
+              signOutApp();
+              showToast('Your account is blocked by Admin');
+              return;
+            }
+            const walletTotal = Number(remoteUser.rechargeBalance || 0);
+            const withdrawable = Number(remoteUser.balance || 0);
+            const inPlans = Number(remoteUser.activeBalance || 0);
+            const donutVal = document.querySelector('.donut-inner strong');
+            if (donutVal) donutVal.textContent = '₹' + walletTotal.toLocaleString('en-IN');
+            const balRows = document.querySelectorAll('.bal-row strong');
+            if (balRows.length >= 3) {
+              balRows[0].textContent = '₹' + walletTotal.toLocaleString('en-IN');
+              balRows[1].textContent = '₹' + withdrawable.toLocaleString('en-IN');
+              balRows[2].textContent = '₹' + inPlans.toLocaleString('en-IN');
+            }
+            const wdHero = document.querySelector('#screen-withdraw .hero-green-card div:last-child');
+            if (wdHero) wdHero.textContent = '₹' + withdrawable.toLocaleString('en-IN');
+          }
+        }
+      } catch (_) {}
+    }
+
+    syncSubwayFromFirebase();
+    setInterval(syncSubwayFromFirebase, 6000);
 
   </script>
 </body>
