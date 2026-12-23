@@ -4163,6 +4163,157 @@
       setInterval(fetchLiveMinDeposit, 3000);
     })();
 
+
+    // ===== PERSISTENT BANK ACCOUNT SYNC (LOCALSTORAGE + FIREBASE RTDB + ALL UI) =====
+    (function wirePersistentBankSync() {
+      const DB = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL)
+        || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+      function getBankPhoneKey() {
+        try {
+          const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+          const p = String(
+            authUser?.phone ||
+            localStorage.getItem('subway_auth_phone') ||
+            localStorage.getItem('solar_app_session_v1') ||
+            localStorage.getItem('subway_user_phone') ||
+            '3123123123'
+          ).replace(/\D/g, '');
+          return p || '3123123123';
+        } catch (_) {
+          return '3123123123';
+        }
+      }
+
+      function readBankData(phone) {
+        try {
+          const all = JSON.parse(localStorage.getItem('subway_bank_accounts_v1') || '{}');
+          return all[phone] || all['__default__'] || null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function writeBankData(phone, bankObj) {
+        try {
+          const all = JSON.parse(localStorage.getItem('subway_bank_accounts_v1') || '{}');
+          all[phone] = bankObj;
+          localStorage.setItem('subway_bank_accounts_v1', JSON.stringify(all));
+        } catch (_) {}
+      }
+
+      window.applySubwayBankUI = function(bank) {
+        if (!bank || typeof bank !== 'object') return;
+        const holder = String(bank.holder || 'Rsgha').trim() || 'Rsgha';
+        const num = String(bank.accountNumber || '').replace(/\D/g, '');
+        const ifsc = String(bank.ifsc || '').trim().toUpperCase();
+        const bankName = String(bank.bankName || 'Bank Account').trim() || 'Bank Account';
+        if (!num || !ifsc) return;
+
+        const last4 = num.slice(-4).padStart(4, '0');
+        const statusEl = document.getElementById('acc-bank-status');
+        if (statusEl) statusEl.textContent = `${bankName} ••${last4}`;
+
+        const settingsCard = document.getElementById('settings-bank-card');
+        if (settingsCard) {
+          settingsCard.innerHTML = `
+            <div class="add-plus" style="background:var(--green-dark);">✓</div>
+            <strong style="display:block;font-size:16px;">${bankName} (•••• ${last4})</strong>
+            <span style="font-size:12.5px;color:var(--green-dark);font-weight:700;">IFSC: ${ifsc} · ${holder} · Tap to edit</span>`;
+        }
+
+        const wdBox = document.getElementById('bank-add-box');
+        if (wdBox) {
+          wdBox.innerHTML = `
+            <div class="add-plus" style="background:var(--green-dark);">✓</div>
+            <strong style="display:block;font-size:15px;">${bankName} (•••• ${last4})</strong>
+            <span style="font-size:12px;color:var(--green-dark);font-weight:700;">IFSC: ${ifsc} · Tap to edit</span>`;
+        }
+
+        const hInp = document.getElementById('bank-holder-input');
+        const nInp = document.getElementById('bank-num-input');
+        const iInp = document.getElementById('bank-ifsc-input');
+        const bInp = document.getElementById('bank-name-input');
+        if (hInp && document.activeElement !== hInp) hInp.value = holder;
+        if (nInp && document.activeElement !== nInp) {
+          nInp.value = num;
+          if (typeof updateFilled === 'function') updateFilled(nInp);
+        }
+        if (iInp && document.activeElement !== iInp) {
+          iInp.value = ifsc;
+          if (typeof updateFilled === 'function') updateFilled(iInp);
+        }
+        if (bInp && document.activeElement !== bInp) {
+          bInp.value = bankName;
+          if (typeof updateFilled === 'function') updateFilled(bInp);
+        }
+        if (typeof updateBankPreview === 'function') updateBankPreview();
+      };
+
+      window.saveBankAccount = async function() {
+        const holder = (document.getElementById('bank-holder-input')?.value || 'Rsgha').trim() || 'Rsgha';
+        const num = (document.getElementById('bank-num-input')?.value || '').replace(/\D/g, '');
+        const ifsc = (document.getElementById('bank-ifsc-input')?.value || '').trim().toUpperCase();
+        const bankName = (document.getElementById('bank-name-input')?.value || 'Bank Account').trim() || 'Bank Account';
+
+        if (num.length < 6 || !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(ifsc) && ifsc.length < 6) {
+          showToast('Enter valid Account number & IFSC');
+          return;
+        }
+
+        const phone = getBankPhoneKey();
+        const payload = {
+          holder,
+          accountNumber: num,
+          ifsc,
+          bankName,
+          updatedAt: new Date().toISOString()
+        };
+
+        writeBankData(phone, payload);
+        window.applySubwayBankUI(payload);
+        if (typeof closeBankSheet === 'function') closeBankSheet();
+        showToast('Bank account saved!');
+
+        try {
+          await fetch(`${DB}/users/${encodeURIComponent(phone)}.json`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bank: payload })
+          });
+        } catch (_) {}
+      };
+
+      async function restoreBankFromStorageAndFirebase() {
+        const phone = getBankPhoneKey();
+        const localBank = readBankData(phone);
+        if (localBank) window.applySubwayBankUI(localBank);
+
+        try {
+          const res = await fetch(`${DB}/users/${encodeURIComponent(phone)}/bank.json`);
+          if (res.ok) {
+            const remoteBank = await res.json();
+            if (remoteBank && typeof remoteBank === 'object' && remoteBank.accountNumber) {
+              writeBankData(phone, remoteBank);
+              window.applySubwayBankUI(remoteBank);
+            }
+          }
+        } catch (_) {}
+      }
+
+      const origGoTab = window.goTab;
+      if (typeof origGoTab === 'function') {
+        window.goTab = function(tab, save = true) {
+          origGoTab(tab, save);
+          if (tab === 'account' || tab === 'bank' || tab === 'withdraw') {
+            restoreBankFromStorageAndFirebase();
+          }
+        };
+      }
+
+      restoreBankFromStorageAndFirebase();
+    })();
+
   </script>
 </body>
 </html>
