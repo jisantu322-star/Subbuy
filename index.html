@@ -3634,6 +3634,106 @@
 
     renderMyPlans(null);
 
+
+    // ===== LOGGED-IN USER PROFILE (NAME, PHONE, REF CODE) LIVE SYNC =====
+    window.applyLoggedInProfileUI = function(user) {
+      const authUser = user || (typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null);
+      const phone = String(
+        authUser?.phone ||
+        authUser?.mobile ||
+        localStorage.getItem('subway_auth_phone') ||
+        localStorage.getItem('solar_app_session_v1') ||
+        localStorage.getItem('subway_user_phone') ||
+        ''
+      ).replace(/\D/g, '');
+      if (!phone) return;
+
+      const name = String(authUser?.name || ('User ' + phone.slice(-4))).trim() || ('User ' + phone.slice(-4));
+      const refCode = String(authUser?.refCode || '8B0C84B').trim().toUpperCase();
+      const initial = name.charAt(0).toUpperCase() || 'U';
+
+      // Home greeting name
+      document.querySelectorAll('.greet-name').forEach(el => { el.textContent = name; });
+
+      // Account header profile
+      const accSec = document.getElementById('screen-account');
+      if (accSec) {
+        const avatar = accSec.querySelector('.acc-avatar');
+        if (avatar) {
+          const badge = avatar.querySelector('.acc-verified');
+          avatar.childNodes.forEach(n => {
+            if (n.nodeType === Node.TEXT_NODE) n.textContent = initial;
+          });
+          if (!badge) avatar.insertAdjacentHTML('beforeend', '<span class="acc-verified">✓</span>');
+        }
+        const h1 = accSec.querySelector('.acc-profile h1');
+        if (h1) h1.textContent = name;
+        const chips = accSec.querySelectorAll('.acc-chips span');
+        if (chips[0]) chips[0].textContent = `+91 ${phone}`;
+        if (chips[1]) chips[1].textContent = refCode;
+      }
+
+      // Bank & UPI / Personal details screen
+      const bankSec = document.getElementById('screen-bank');
+      if (bankSec) {
+        const nameInp = document.getElementById('profile-name-input');
+        if (nameInp && document.activeElement !== nameInp) nameInp.value = name;
+        const phoneInp = bankSec.querySelector('input[readonly]');
+        if (phoneInp) phoneInp.value = `+91 ${phone}`;
+      }
+
+      // Bank bottom sheet holder default
+      const holderInp = document.getElementById('bank-holder-input');
+      if (holderInp && document.activeElement !== holderInp && (!holderInp.value || holderInp.value === 'Rsgha')) {
+        holderInp.value = name;
+        if (typeof updateBankPreview === 'function') updateBankPreview();
+      }
+
+      // Invite screen code & link
+      const invCodeEl = document.querySelector('#screen-invite .inv-code');
+      if (invCodeEl) invCodeEl.textContent = refCode;
+      const heroCard = document.querySelector('#screen-invite .invite-hero-card > div:first-child');
+      if (heroCard) {
+        const linkDiv = heroCard.querySelector('div:last-child');
+        if (linkDiv && typeof getSubwayReferralLink === 'function') {
+          linkDiv.textContent = getSubwayReferralLink();
+        }
+      }
+    };
+
+    const _origEnterAppForProfile = window.enterApp;
+    if (typeof _origEnterAppForProfile === 'function') {
+      window.enterApp = async function(btn, targetTab = 'account') {
+        await _origEnterAppForProfile(btn, targetTab);
+        applyLoggedInProfileUI();
+      };
+    }
+
+    const _origGoTabForProfile = window.goTab;
+    if (typeof _origGoTabForProfile === 'function') {
+      window.goTab = function(tab, save = true) {
+        _origGoTabForProfile(tab, save);
+        if (tab === 'account' || tab === 'bank' || tab === 'home' || tab === 'invite') {
+          applyLoggedInProfileUI(window.__SUBWAY_REMOTE_USER || null);
+        }
+      };
+    }
+
+    const _origSyncForProfile = window.syncSubwayFromFirebase;
+    if (typeof _origSyncForProfile === 'function') {
+      window.syncSubwayFromFirebase = async function() {
+        await _origSyncForProfile();
+        const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+        const merged = Object.assign({}, authUser || {}, window.__SUBWAY_REMOTE_USER || {});
+        if (authUser?.phone) merged.phone = authUser.phone;
+        if (authUser?.name) merged.name = authUser.name;
+        if (authUser?.refCode) merged.refCode = authUser.refCode;
+        applyLoggedInProfileUI(merged);
+      };
+    }
+
+    applyLoggedInProfileUI();
+
   </script>
 </body>
 </html>
