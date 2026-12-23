@@ -1641,6 +1641,108 @@
       }
     }
 
+
+    /* ================= 3D WITHDRAWAL RECORD CARD (REFERENCE STYLE) ================= */
+    .wd-rec-card-3d {
+      position: relative;
+      background: linear-gradient(180deg, #ffffff 0%, #faf8f2 100%);
+      border-radius: 24px;
+      overflow: hidden;
+      margin-bottom: 14px;
+      border: 1px solid #ece6d8;
+      box-shadow:
+        0 8px 0 #e2dbd0,
+        0 16px 32px rgba(17, 24, 18, 0.10),
+        inset 0 2px 0 rgba(255, 255, 255, 0.96);
+    }
+    .wd-rec-date-pill {
+      display: inline-block;
+      background: linear-gradient(180deg, #0fa51a 0%, #00730b 100%);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      padding: 10px 20px;
+      border-radius: 0 0 20px 0;
+      box-shadow:
+        0 4px 0 #004706,
+        0 8px 16px rgba(0, 138, 14, 0.24),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+    }
+    .wd-rec-body {
+      padding: 16px 18px 18px;
+    }
+    .wd-rec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .wd-rec-row:last-child {
+      margin-bottom: 0;
+    }
+    .wd-rec-lbl {
+      font-size: 15px;
+      font-weight: 600;
+      color: #4f5d52;
+    }
+    .wd-rec-val {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--green-dark);
+      font-variant-numeric: tabular-nums;
+    }
+    .wd-rec-val.muted {
+      font-size: 17px;
+      font-weight: 700;
+      color: #5b675d;
+    }
+    .wd-rec-status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(180deg, #0fa51a 0%, #007d0c 100%);
+      box-shadow:
+        0 5px 0 #004d07,
+        0 10px 20px rgba(0, 138, 14, 0.30),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .wd-rec-status-pill.pending {
+      background: linear-gradient(180deg, #f6c41c 0%, #d49a00 100%);
+      color: #192019;
+      box-shadow:
+        0 5px 0 #9d6f00,
+        0 10px 18px rgba(212, 154, 0, 0.28),
+        inset 0 2px 0 rgba(255, 255, 255, 0.45);
+    }
+    .wd-rec-status-pill.rejected {
+      background: linear-gradient(180deg, #e5484d 0%, #b42328 100%);
+      color: #ffffff;
+      box-shadow:
+        0 5px 0 #7b1418,
+        0 10px 18px rgba(180, 35, 40, 0.28),
+        inset 0 2px 0 rgba(255, 255, 255, 0.32);
+    }
+    .wd-rec-meta {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #e3ddd0;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
   </style>
 </head>
 <body>
@@ -4386,6 +4488,74 @@
         if (flipBal) flipBal.textContent = '₹' + val.toLocaleString('en-IN');
       }
 
+      function formatWdMoney(num) {
+        const n = Number(num || 0);
+        return '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      }
+
+      function formatWdDate(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return '2026-12-24 00:00:00';
+        const m = s.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4}),?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/i);
+        if (m) {
+          const dd = m[1].padStart(2, '0');
+          const mm = m[2].padStart(2, '0');
+          const yyyy = m[3];
+          let hh = parseInt(m[4], 10);
+          const min = m[5];
+          const sec = (m[6] || '00').padStart(2, '0');
+          const ap = (m[7] || '').toLowerCase();
+          if (ap === 'pm' && hh < 12) hh += 12;
+          if (ap === 'am' && hh === 12) hh = 0;
+          return `${yyyy}-${mm}-${dd} ${String(hh).padStart(2, '0')}:${min}:${sec}`;
+        }
+        return s;
+      }
+
+      function build3dWithdrawalCard(w, compact) {
+        const amt = Number(w.amount || 0);
+        const tax = Number(w.tax ?? Math.round(amt * 0.10));
+        const net = Number(w.netAmount ?? Math.max(0, amt - tax));
+        const rawStatus = String(w.status || 'Pending');
+        const stLower = rawStatus.toLowerCase();
+        let statusClass = 'pending';
+        let statusLabel = rawStatus;
+        if (stLower === 'paid' || stLower === 'approved' || stLower === 'completed' || stLower === 'success') {
+          statusClass = '';
+          statusLabel = 'Success';
+        } else if (stLower === 'rejected' || stLower === 'failed' || stLower === 'cancelled') {
+          statusClass = 'rejected';
+          statusLabel = 'Rejected';
+        } else {
+          statusLabel = 'Pending';
+        }
+        const last4 = String(w.accountNumber || '').slice(-4);
+        const bankLine = `${w.bankName || 'Bank Account'}${last4 ? ' •••• ' + last4 : ''}`;
+        return `
+          <div class="wd-rec-card-3d" style="${compact ? 'margin-bottom:0;' : ''}">
+            <div class="wd-rec-date-pill">${formatWdDate(w.date)}</div>
+            <div class="wd-rec-body">
+              <div class="wd-rec-row">
+                <span class="wd-rec-lbl">Withdrawal Amount</span>
+                <span class="wd-rec-val">${formatWdMoney(amt)}</span>
+              </div>
+              <div class="wd-rec-row">
+                <span class="wd-rec-lbl">Amount Received</span>
+                <span class="wd-rec-val">${formatWdMoney(net)}</span>
+              </div>
+              <div class="wd-rec-row">
+                <span class="wd-rec-lbl">Fee</span>
+                <span class="wd-rec-val muted">${formatWdMoney(tax)}</span>
+              </div>
+              <div class="wd-rec-row" style="margin-top:14px;">
+                <span class="wd-rec-lbl">Status</span>
+                <span class="wd-rec-status-pill ${statusClass}">${statusLabel}</span>
+              </div>
+              ${compact ? '' : `<div class="wd-rec-meta"><span>${bankLine}</span><span>Tax 10%</span></div>`}
+            </div>
+          </div>`;
+      }
+
       window.renderWithdrawalsUI = function(remoteList) {
         const phone = getWdPhone();
         const localList = readLocalWithdrawals(phone);
@@ -4436,21 +4606,7 @@
               emptyCard.style.display = 'block';
             } else {
               emptyCard.style.display = 'none';
-              listWrap.innerHTML = merged.map(w => {
-                const amt = Number(w.amount || 0);
-                const tax = Number(w.tax ?? Math.round(amt * 0.10));
-                const net = Number(w.netAmount ?? Math.max(0, amt - tax));
-                const st = String(w.status || 'Pending');
-                return `
-                  <div class="myplan-card" style="margin-bottom:10px;">
-                    <div class="myplan-top">
-                      <span class="myplan-name">₹${amt.toLocaleString('en-IN')}</span>
-                      <span class="myplan-badge">${st}</span>
-                    </div>
-                    <div style="font-size:12px;color:var(--muted);">Net: ₹${net.toLocaleString('en-IN')} · Tax 10%: ₹${tax.toLocaleString('en-IN')}</div>
-                    <div style="font-size:11.5px;color:var(--muted);margin-top:2px;">${w.bankName || 'Bank'} •••• ${String(w.accountNumber || '').slice(-4)} · ${w.date || ''}</div>
-                  </div>`;
-              }).join('');
+              listWrap.innerHTML = merged.map(w => build3dWithdrawalCard(w, false)).join('');
             }
           }
         }
@@ -4461,12 +4617,11 @@
           const amt = Number(w.amount || 0);
           latestBox.style.textAlign = 'left';
           latestBox.style.color = 'var(--text)';
-          latestBox.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:15px;">₹${amt.toLocaleString('en-IN')}</strong>
-              <span class="myplan-badge">${String(w.status || 'Pending')}</span>
-            </div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${w.bankName || 'Bank'} •••• ${String(w.accountNumber || '').slice(-4)} · ${w.date || ''}</div>`;
+          latestBox.style.background = 'transparent';
+          latestBox.style.padding = '0';
+          latestBox.style.boxShadow = 'none';
+          latestBox.style.border = 'none';
+          latestBox.innerHTML = build3dWithdrawalCard(w, true);
         }
       };
 
