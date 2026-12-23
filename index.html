@@ -1521,6 +1521,31 @@
       pointer-events: none;
     }
 
+  
+    .myplan-list { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+    .myplan-card {
+      background: #ffffff;
+      border-radius: 20px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow-card);
+      border: 1px solid #f0ece2;
+    }
+    .myplan-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .myplan-name { font-size: 16px; font-weight: 800; color: var(--text); }
+    .myplan-badge {
+      background: var(--green-light);
+      color: var(--green-dark);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .myplan-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .myplan-cell { background: var(--cream); border-radius: 12px; padding: 8px 10px; }
+    .myplan-cell small { display: block; font-size: 10px; font-weight: 700; color: var(--muted); }
+    .myplan-cell strong { font-size: 13.5px; font-weight: 800; color: var(--text); }
+    .myplan-cell strong.green { color: var(--green); }
+
   </style>
 </head>
 <body>
@@ -2046,7 +2071,8 @@
       <div class="card" style="background:var(--cream);font-size:13px;line-height:1.5;color:#3d463e;">
         ⓘ Daily earnings land in your withdrawal balance every night at 12:00 AM, starting the first midnight after you buy. You can cash them out anytime. New plans are bought with deposited money only.
       </div>
-      <div class="empty-card">
+      <div id="myplans-list" class="myplan-list"></div>
+      <div class="empty-card" id="myplans-empty-card">
         <div class="empty-icon">📦</div>
         <p style="font-size:14.5px;font-weight:700;margin-bottom:16px;">You haven't bought any plans yet</p>
         <button class="btn-3d" style="width:auto;padding:12px 26px;margin:0 auto;" onclick="goTab('plans')">Explore plans</button>
@@ -3408,6 +3434,205 @@
         }
       } catch (_) {}
     };
+
+
+    // ===== MY PLANS PERSISTENCE + FIREBASE SYNC + RENDER =====
+    function getMyPlansPhoneKey() {
+      try {
+        const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+        const p = String(
+          authUser?.phone ||
+          localStorage.getItem('subway_auth_phone') ||
+          localStorage.getItem('solar_app_session_v1') ||
+          localStorage.getItem('subway_user_phone') ||
+          '3123123123'
+        ).replace(/\D/g, '');
+        return p || '3123123123';
+      } catch (_) {
+        return '3123123123';
+      }
+    }
+
+    function readLocalMyPlans(phone) {
+      try {
+        const all = JSON.parse(localStorage.getItem('subway_my_plans_v1') || '{}');
+        const list = all[phone] || all['__default__'] || [];
+        return Array.isArray(list) ? list : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveLocalMyPlan(phone, plan) {
+      try {
+        const all = JSON.parse(localStorage.getItem('subway_my_plans_v1') || '{}');
+        const list = Array.isArray(all[phone]) ? all[phone].slice() : [];
+        list.unshift(plan);
+        all[phone] = list;
+        localStorage.setItem('subway_my_plans_v1', JSON.stringify(all));
+      } catch (_) {}
+    }
+
+    window.renderMyPlans = function(remoteUser) {
+      const sec = document.getElementById('screen-myplans');
+      if (!sec) return;
+      const phone = getMyPlansPhoneKey();
+      const localPlans = readLocalMyPlans(phone);
+
+      let remotePlans = [];
+      if (remoteUser && typeof remoteUser === 'object') {
+        const rawPlans = remoteUser.plans || remoteUser.activePlans || null;
+        if (Array.isArray(rawPlans)) {
+          remotePlans = rawPlans.filter(p => p && typeof p === 'object');
+        } else if (rawPlans && typeof rawPlans === 'object') {
+          remotePlans = Object.values(rawPlans).filter(p => p && typeof p === 'object');
+        }
+      }
+
+      const merged = [];
+      const seen = new Set();
+      [...remotePlans, ...localPlans].forEach((p, idx) => {
+        const key = String(p.id || p.orderId || `${p.planName || p.name || 'plan'}_${p.price || 0}_${p.boughtAt || idx}`);
+        if (seen.has(key)) return;
+        seen.add(key);
+        merged.push({
+          planName: p.planName || p.name || 'Plan',
+          price: Number(p.price || 0),
+          daily: Number(p.daily || p.dailyIncome || 0),
+          days: Math.max(1, Number(p.days || p.duration || 1)),
+          remainingDays: Math.max(0, Number(p.remainingDays ?? p.days ?? 1)),
+          earnedSoFar: Number(p.earnedSoFar || 0),
+          boughtAt: p.boughtAt || p.date || 'Active'
+        });
+      });
+
+      const activeCount = merged.length;
+      const totalDaily = merged.reduce((s, p) => s + p.daily, 0);
+      const totalRemaining = merged.reduce((s, p) => s + (p.daily * p.remainingDays), 0);
+      const earnedFromPlans = remoteUser && Number.isFinite(Number(remoteUser.totalIncome)) && Number(remoteUser.totalIncome) > 0
+        ? Number(remoteUser.totalIncome)
+        : merged.reduce((s, p) => s + p.earnedSoFar, 0);
+
+      const heroCard = sec.querySelector('.hero-green-card');
+      if (heroCard) {
+        const bigAmt = heroCard.querySelector('div[style*="font-size:36px"]');
+        if (bigAmt) bigAmt.textContent = '₹' + earnedFromPlans.toLocaleString('en-IN');
+        const stats = heroCard.querySelectorAll('.month-stat div div');
+        if (stats[0]) stats[0].textContent = String(activeCount);
+        if (stats[1]) stats[1].textContent = '₹' + totalRemaining.toLocaleString('en-IN');
+      }
+
+      const homeAmt = document.querySelector('#screen-home .payout-amt');
+      if (homeAmt) homeAmt.textContent = '+₹' + totalDaily.toLocaleString('en-IN');
+      const homeMeta = document.querySelector('#screen-home .payout-meta span:first-child');
+      if (homeMeta) homeMeta.textContent = activeCount > 0 ? `${activeCount} active plan(s)` : 'No active plans yet';
+
+      const listEl = document.getElementById('myplans-list');
+      const emptyEl = document.getElementById('myplans-empty-card');
+      if (!listEl || !emptyEl) return;
+
+      if (!merged.length) {
+        listEl.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+      listEl.innerHTML = merged.map(p => `
+        <div class="myplan-card">
+          <div class="myplan-top">
+            <span class="myplan-name">${p.planName}</span>
+            <span class="myplan-badge">Active · ${p.remainingDays}/${p.days}d left</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);">Bought: ${p.boughtAt}</div>
+          <div class="myplan-grid">
+            <div class="myplan-cell"><small>PRICE</small><strong>₹${p.price.toLocaleString('en-IN')}</strong></div>
+            <div class="myplan-cell"><small>DAILY</small><strong class="green">₹${p.daily.toLocaleString('en-IN')}</strong></div>
+            <div class="myplan-cell"><small>TO COME</small><strong>₹${(p.daily * p.remainingDays).toLocaleString('en-IN')}</strong></div>
+          </div>
+        </div>
+      `).join('');
+    };
+
+    const _origBuySubwayPlan = window.buySubwayPlan;
+    window.buySubwayPlan = async function(planName, price, daily, days) {
+      const phone = getMyPlansPhoneKey();
+      const planRecord = {
+        id: 'plan_' + Date.now(),
+        planName,
+        price: Number(price || 0),
+        daily: Number(daily || 0),
+        days: Math.max(1, Number(days || 1)),
+        remainingDays: Math.max(1, Number(days || 1)),
+        earnedSoFar: 0,
+        boughtAt: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true })
+      };
+
+      const res = await (async () => {
+        try {
+          const r = await fetch('/api/buy-plan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone, planName, price: planRecord.price, daily: planRecord.daily, days: planRecord.days })
+          });
+          const data = await r.json().catch(() => ({}));
+          return { ok: r.ok && data && data.ok !== false, data };
+        } catch (err) {
+          return { ok: false, error: err.message };
+        }
+      })();
+
+      if (res.ok) {
+        saveLocalMyPlan(phone, planRecord);
+        try {
+          const dbUrl = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL) || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+          await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}/plans/${encodeURIComponent(planRecord.id)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(planRecord)
+          }).catch(() => {});
+        } catch (_) {}
+        showToast(`${planName} activated! Daily income at 12:00 AM.`);
+        renderMyPlans();
+        if (typeof syncSubwayFromFirebase === 'function') syncSubwayFromFirebase();
+        return;
+      }
+
+      if (res.error) {
+        showToast('Network error: ' + res.error);
+      } else {
+        showToast(res.data?.error || 'Purchase failed');
+      }
+    };
+
+    const _origGoTab = window.goTab;
+    if (typeof _origGoTab === 'function') {
+      window.goTab = function(tab, save = true) {
+        _origGoTab(tab, save);
+        if (tab === 'myplans') renderMyPlans(window.__SUBWAY_REMOTE_USER || null);
+      };
+    }
+
+    const _origSyncForMyPlans = window.syncSubwayFromFirebase;
+    if (typeof _origSyncForMyPlans === 'function') {
+      window.syncSubwayFromFirebase = async function() {
+        await _origSyncForMyPlans();
+        try {
+          const phone = getMyPlansPhoneKey();
+          const dbUrl = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL) || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+          const uRes = await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}.json`);
+          const remoteUser = uRes.ok ? await uRes.json() : null;
+          if (remoteUser && typeof remoteUser === 'object') {
+            window.__SUBWAY_REMOTE_USER = remoteUser;
+          }
+          renderMyPlans(window.__SUBWAY_REMOTE_USER || null);
+        } catch (_) {
+          renderMyPlans(window.__SUBWAY_REMOTE_USER || null);
+        }
+      };
+    }
+
+    renderMyPlans(null);
 
   </script>
 </body>
