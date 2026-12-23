@@ -1036,6 +1036,50 @@
           <button class="btn-green" onclick="showToast('Payment settings updated!')">Update Payment Settings</button>
         </div>
 
+
+        <div class="card" id="invite-settings-card">
+          <h3 style="margin-bottom:12px;">🎁 Invite & Referral Settings (Full Editable)</h3>
+          <div class="form-grid">
+            <div><label>Eyebrow Label</label><input id="inv-eyebrow" value="Invite & earn" /></div>
+            <div><label>Main Title (HTML/Text)</label><input id="inv-title" value="Invite friends, earn together" /></div>
+            <div><label>1st Deposit Commission (%)</label><input id="inv-first-dep-pct" type="number" min="0" max="100" value="80" /></div>
+            <div><label>Badge Sub-text</label><input id="inv-badge-sub" value="1ST DEPOSIT" /></div>
+            <div><label>Join Bonus (₹)</label><input id="inv-join-bonus" type="number" min="0" value="50" /></div>
+            <div><label>Referral Link Base URL (Optional)</label><input id="inv-base-url" placeholder="e.g. https://subbuy-eight.vercel.app" /></div>
+            <div><label>Hero Subtitle Text</label><input id="inv-subtitle" value="You get 80% of each friend's first deposit." /></div>
+            <div><label>Invite Code Card Label</label><input id="inv-code-label" value="YOUR INVITE CODE" /></div>
+          </div>
+          <div class="form-grid-3">
+            <div><label>Rewards Heading</label><input id="inv-rewards-title" value="Your rewards" /></div>
+            <div><label>Friends Label</label><input id="inv-friends-label" value="Friends" /></div>
+            <div><label>Deposited Label</label><input id="inv-deposited-label" value="Deposited" /></div>
+            <div><label>You Earned Label</label><input id="inv-earned-label" value="You earned" /></div>
+            <div><label>How It Works Heading</label><input id="inv-hiw-title" value="How it works" /></div>
+            <div><label>Circle Heading</label><input id="inv-circle-title" value="Your circle" /></div>
+          </div>
+          <div class="form-grid-3">
+            <div><label>Step 1 Title</label><input id="inv-step1-title" value="Share" /></div>
+            <div><label>Step 1 Subtext</label><input id="inv-step1-sub" value="Send your code or link" /></div>
+            <div><label>Step 2 Title</label><input id="inv-step2-title" value="They join" /></div>
+            <div><label>Step 2 Subtext</label><input id="inv-step2-text" value="You get ₹50 right away" /></div>
+            <div><label>Step 3 Title</label><input id="inv-step3-title" value="You earn 80%" /></div>
+            <div><label>Step 3 Subtext</label><input id="inv-step3-sub" value="Of their first deposit" /></div>
+          </div>
+          <div class="form-grid">
+            <div><label>Copy Button Text</label><input id="inv-copy-label" value="📋 Copy" /></div>
+            <div><label>Share Button Text</label><input id="inv-share-label" value="↗ Share" /></div>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label>Invite Info Banner Text</label>
+            <input id="inv-banner-text" value="Invite rewards go to your withdrawal balance. You can withdraw them any time, but they can't be used to buy plans." />
+          </div>
+          <div style="margin-bottom:12px;">
+            <label>Circle Empty Text (optional override)</label>
+            <input id="inv-circle-text" placeholder="Auto uses % if empty" />
+          </div>
+          <button class="btn-green" onclick="saveInviteSettings()">💾 Save All Invite Settings</button>
+        </div>
+
         <div class="card">
           <h3 style="margin-bottom:12px;">📢 Important Notice & Telegram</h3>
           <div class="form-grid">
@@ -2035,6 +2079,89 @@
         };
       }
     })();
+
+
+    // ===== INVITE & REFERRAL LIVE ADMIN FUNCTIONS (ALL FIELDS) =====
+    const INV_FIELD_MAP = {
+      'inv-eyebrow': 'eyebrow',
+      'inv-title': 'title',
+      'inv-first-dep-pct': 'firstDepositPct',
+      'inv-badge-sub': 'badgeSub',
+      'inv-join-bonus': 'joinBonus',
+      'inv-base-url': 'baseUrl',
+      'inv-subtitle': 'subtitle',
+      'inv-code-label': 'codeLabel',
+      'inv-rewards-title': 'rewardsTitle',
+      'inv-friends-label': 'friendsLabel',
+      'inv-deposited-label': 'depositedLabel',
+      'inv-earned-label': 'earnedLabel',
+      'inv-hiw-title': 'hiwTitle',
+      'inv-circle-title': 'circleTitle',
+      'inv-step1-title': 'step1Title',
+      'inv-step1-sub': 'step1Sub',
+      'inv-step2-title': 'step2Title',
+      'inv-step2-text': 'step2Text',
+      'inv-step3-title': 'step3Title',
+      'inv-step3-sub': 'step3Sub',
+      'inv-copy-label': 'copyLabel',
+      'inv-share-label': 'shareLabel',
+      'inv-banner-text': 'bannerText',
+      'inv-circle-text': 'circleText'
+    };
+
+    window.saveInviteSettings = async function() {
+      const pct = Number(document.getElementById('inv-first-dep-pct')?.value ?? 80);
+      const joinBonus = Number(document.getElementById('inv-join-bonus')?.value ?? 50);
+      const cfg = {
+        eyebrow: (document.getElementById('inv-eyebrow')?.value || '').trim() || 'Invite & earn',
+        title: (document.getElementById('inv-title')?.value || '').trim() || 'Invite friends, earn together',
+        firstDepositPct: pct,
+        badgeSub: (document.getElementById('inv-badge-sub')?.value || '').trim() || '1ST DEPOSIT',
+        joinBonus,
+        baseUrl: (document.getElementById('inv-base-url')?.value || '').trim().replace(/\/+$/, ''),
+        subtitle: (document.getElementById('inv-subtitle')?.value || '').trim() || `You get ${pct}% of each friend's first deposit.`,
+        codeLabel: (document.getElementById('inv-code-label')?.value || '').trim() || 'YOUR INVITE CODE',
+        rewardsTitle: (document.getElementById('inv-rewards-title')?.value || '').trim() || 'Your rewards',
+        friendsLabel: (document.getElementById('inv-friends-label')?.value || '').trim() || 'Friends',
+        depositedLabel: (document.getElementById('inv-deposited-label')?.value || '').trim() || 'Deposited',
+        earnedLabel: (document.getElementById('inv-earned-label')?.value || '').trim() || 'You earned',
+        hiwTitle: (document.getElementById('inv-hiw-title')?.value || '').trim() || 'How it works',
+        circleTitle: (document.getElementById('inv-circle-title')?.value || '').trim() || 'Your circle',
+        step1Title: (document.getElementById('inv-step1-title')?.value || '').trim() || 'Share',
+        step1Sub: (document.getElementById('inv-step1-sub')?.value || '').trim() || 'Send your code or link',
+        step2Title: (document.getElementById('inv-step2-title')?.value || '').trim() || 'They join',
+        step2Text: (document.getElementById('inv-step2-text')?.value || '').trim() || `You get ₹${joinBonus} right away`,
+        step3Title: (document.getElementById('inv-step3-title')?.value || '').trim() || `You earn ${pct}%`,
+        step3Sub: (document.getElementById('inv-step3-sub')?.value || '').trim() || "Of their first deposit",
+        copyLabel: (document.getElementById('inv-copy-label')?.value || '').trim() || '📋 Copy',
+        shareLabel: (document.getElementById('inv-share-label')?.value || '').trim() || '↗ Share',
+        bannerText: (document.getElementById('inv-banner-text')?.value || '').trim(),
+        circleText: (document.getElementById('inv-circle-text')?.value || '').trim(),
+        updatedAt: new Date().toISOString()
+      };
+
+      await dbPut('settings/invite', cfg);
+      try { localStorage.setItem('subway_invite_config', JSON.stringify(cfg)); } catch (_) {}
+      try {
+        const bc = new BroadcastChannel('subway_live_sync_v1');
+        bc.postMessage({ type: 'refresh', at: Date.now() });
+      } catch (_) {}
+      showToast('All Invite settings live in Firebase!');
+    };
+
+    const _origSyncAdminInvite = window.syncAdminFromFirebase;
+    window.syncAdminFromFirebase = async function() {
+      if (typeof _origSyncAdminInvite === 'function') await _origSyncAdminInvite();
+      const invCfg = await dbGet('settings/invite');
+      if (invCfg && typeof invCfg === 'object') {
+        Object.entries(INV_FIELD_MAP).forEach(([elId, key]) => {
+          const el = document.getElementById(elId);
+          if (el && invCfg[key] !== undefined && invCfg[key] !== null) {
+            el.value = String(invCfg[key]);
+          }
+        });
+      }
+    };
 
   </script>
 </body>
