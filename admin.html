@@ -496,6 +496,37 @@
       color: #9ca3af;
     }
 
+  
+    .product-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.58);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 400;
+      padding: 16px;
+    }
+    .product-modal-backdrop.open { display: flex; }
+    .product-modal {
+      width: 100%;
+      max-width: 460px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.26);
+    }
+    .product-modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .product-modal-head h3 { font-size: 16px; font-weight: 800; }
+
   </style>
 </head>
 <body>
@@ -1050,6 +1081,53 @@
     </div>
   </div>
 
+  
+  <!-- ADD PRODUCT MODAL (WITH TIER / CATEGORY SELECTOR + CUSTOM NAME) -->
+  <div class="product-modal-backdrop" id="add-product-modal" onclick="if(event.target===this) closeAddProductModal()">
+    <div class="product-modal">
+      <div class="product-modal-head">
+        <h3>Add Product</h3>
+        <button class="modal-close-btn" onclick="closeAddProductModal()">✕</button>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Product Name</label>
+        <input id="prod-name-input" placeholder="e.g. Offer Plan - Daily Withdrawal" />
+      </div>
+      <div class="form-grid">
+        <div>
+          <label>Category / Tier (Website Tab)</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <select id="prod-tier-select" onchange="onProdTierChange()" style="flex:1;">
+              <option value="snack">Snack Plan</option>
+              <option value="meal">Meal Plan</option>
+              <option value="feast">Feast Plan</option>
+            </select>
+            <button type="button" class="btn-outline" style="padding:9px 12px;white-space:nowrap;font-weight:700;" onclick="editSelectedTierName()">✏️ Edit</button>
+          </div>
+        </div>
+        <div>
+          <label>Price (₹)</label>
+          <input id="prod-price-input" type="number" min="1" placeholder="e.g. 800" />
+        </div>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label>Daily Income (₹)</label>
+          <input id="prod-daily-input" type="number" min="1" placeholder="e.g. 400" />
+        </div>
+        <div>
+          <label>Duration (Days)</label>
+          <input id="prod-days-input" type="number" min="1" value="2" />
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Image URL (optional)</label>
+        <input id="prod-img-input" placeholder="https://..." />
+      </div>
+      <button class="btn-green" style="width:100%;padding:11px;margin-top:4px;" onclick="saveNewProductFromModal()">Save Product</button>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script>
@@ -1600,7 +1678,95 @@
       await syncAdminFromFirebase();
     };
 
-    // Products: Firebase /plans live CRUD
+    // Products: Firebase /plans live CRUD with modal + custom tier labels (Snack, Meal, Feast, Welfare, Activity, VIP)
+    window.ADMIN_TIER_LABELS = {
+      snack: 'Snack Plan',
+      meal: 'Meal Plan',
+      feast: 'Feast Plan'
+    };
+
+    function refreshTierSelectLabels() {
+      const sel = document.getElementById('prod-tier-select');
+      if (!sel) return;
+      Array.from(sel.options).forEach(opt => {
+        const lbl = window.ADMIN_TIER_LABELS[opt.value];
+        if (lbl) opt.textContent = lbl;
+      });
+    }
+
+    window.openAddProductModal = async function() {
+      const m = document.getElementById('add-product-modal');
+      if (!m) return;
+      const remoteTabs = await dbGet('settings/planTabs');
+      if (remoteTabs && typeof remoteTabs === 'object') {
+        window.ADMIN_TIER_LABELS = {
+          snack: remoteTabs.snack || 'Snack Plan',
+          meal: remoteTabs.meal || 'Meal Plan',
+          feast: remoteTabs.feast || 'Feast Plan'
+        };
+      }
+      refreshTierSelectLabels();
+      document.getElementById('prod-name-input').value = '';
+      document.getElementById('prod-tier-select').value = 'snack';
+      document.getElementById('prod-price-input').value = '';
+      document.getElementById('prod-daily-input').value = '';
+      document.getElementById('prod-days-input').value = '2';
+      document.getElementById('prod-img-input').value = '';
+      m.classList.add('open');
+    };
+
+    window.closeAddProductModal = function() {
+      document.getElementById('add-product-modal')?.classList.remove('open');
+    };
+
+    window.onProdTierChange = function() {};
+
+    window.editSelectedTierName = async function() {
+      const sel = document.getElementById('prod-tier-select');
+      if (!sel) return;
+      const key = sel.value;
+      const currentName = window.ADMIN_TIER_LABELS[key] || sel.options[sel.selectedIndex]?.textContent || key;
+      const updated = (prompt(`Rename "${currentName}" (e.g. Welfare / Activity / VIP):`, currentName) || '').trim();
+      if (!updated) return;
+      window.ADMIN_TIER_LABELS[key] = updated;
+      refreshTierSelectLabels();
+      await dbPut('settings/planTabs', window.ADMIN_TIER_LABELS);
+      showToast(`Tab renamed to "${updated}" & synced!`);
+    };
+
+    window.saveNewProductFromModal = async function() {
+      const name = (document.getElementById('prod-name-input')?.value || '').trim();
+      const tier = String(document.getElementById('prod-tier-select')?.value || 'snack').toLowerCase();
+      const tierLabel = window.ADMIN_TIER_LABELS[tier] || tier;
+      const price = Number(document.getElementById('prod-price-input')?.value || 0);
+      const daily = Number(document.getElementById('prod-daily-input')?.value || 0);
+      const days = Math.max(1, parseInt(document.getElementById('prod-days-input')?.value || '1', 10));
+      const image = (document.getElementById('prod-img-input')?.value || '').trim();
+
+      if (!name) return showToast('Enter product name');
+      if (!price || price <= 0) return showToast('Enter valid price');
+      if (!daily || daily <= 0) return showToast('Enter valid daily income');
+
+      const id = 'plan_' + Date.now();
+      const type = tier === 'feast' ? 'vip' : 'normal';
+      await dbPut(`plans/${id}`, {
+        id,
+        name,
+        tier,
+        tierLabel,
+        type,
+        price,
+        daily,
+        days,
+        image,
+        updatedAt: new Date().toISOString()
+      });
+
+      closeAddProductModal();
+      showToast('Product added & synced to website!');
+      await syncAdminFromFirebase();
+    };
+
     function renderAdminProducts() {
       const tbody = document.getElementById('products-tbody');
       if (!tbody) return;
@@ -1609,10 +1775,11 @@
       if (!entries.length) return;
       tbody.innerHTML = entries.map(([key, p]) => {
         const tier = String(p.tier || p.type || 'snack').toLowerCase();
-        const pillCls = tier === 'feast' || tier === 'vip' ? 'purple' : 'green';
+        const label = p.tierLabel || tier;
+        const pillCls = (tier === 'feast' || tier === 'vip') ? 'purple' : 'green';
         return `<tr>
           <td><strong>${p.name || key}</strong></td>
-          <td><span class="pill ${pillCls}">${tier}</span></td>
+          <td><span class="pill ${pillCls}">${label}</span></td>
           <td>₹${Number(p.price || 0).toLocaleString('en-IN')}</td>
           <td>₹${Number(p.daily || 0).toLocaleString('en-IN')}</td>
           <td>${Number(p.days || 1)} day(s) <button class="btn-sm btn-reject" style="margin-left:8px;" onclick="deleteAdminPlan('${key}')">Delete</button></td>
@@ -1620,21 +1787,8 @@
       }).join('');
     }
 
-    window.addProductPrompt = async function() {
-      const name = prompt('Product Name (e.g. Snack Plan C):');
-      if (!name) return;
-      const tier = (prompt('Tier (snack / meal / feast):', 'snack') || 'snack').toLowerCase();
-      const price = Number(prompt('Price (₹):', '999') || 999);
-      const daily = Number(prompt('Daily Income (₹):', '500') || 500);
-      const days = Math.max(1, parseInt(prompt('Duration (days):', '5') || '5', 10));
-      const image = (prompt('Image URL (optional):', '') || '').trim();
-      const id = 'plan_' + Date.now();
-      await dbPut(`plans/${id}`, {
-        id, name, tier, type: tier === 'feast' ? 'vip' : 'normal',
-        price, daily, days, image, updatedAt: new Date().toISOString()
-      });
-      showToast('Product added & synced to website!');
-      await syncAdminFromFirebase();
+    window.addProductPrompt = function() {
+      openAddProductModal();
     };
 
     window.deleteAdminPlan = async function(key) {
@@ -1832,6 +1986,55 @@
 
     syncAdminFromFirebase();
     setInterval(syncAdminFromFirebase, 7000);
+
+
+    // ===== CONNECT ADMIN PANEL TO INDEX (FIREBASE RTDB + BROADCASTCHANNEL) =====
+    (function connectAdminToIndexLive() {
+      let bc = null;
+      try { bc = new BroadcastChannel('subway_live_sync_v1'); } catch (_) {}
+      function pingIndex() {
+        try { bc && bc.postMessage({ type: 'refresh', at: Date.now() }); } catch (_) {}
+      }
+
+      const origSync = window.syncAdminFromFirebase;
+      window.syncAdminFromFirebase = async function() {
+        if (typeof origSync === 'function') await origSync();
+        pingIndex();
+      };
+
+      const gwChecks = document.querySelectorAll('#page-gateways input[type="checkbox"]');
+      if (gwChecks.length >= 2) {
+        gwChecks[0].onchange = async () => {
+          const enabled = gwChecks[0].checked;
+          await dbPatch('gateways/watchpay', { enabled, updatedAt: new Date().toISOString() });
+          pingIndex();
+          showToast(`WatchPay ${enabled ? 'Enabled' : 'Disabled'} live!`);
+        };
+        gwChecks[1].onchange = async () => {
+          const enabled = gwChecks[1].checked;
+          await dbPatch('gateways/pppay', { enabled, updatedAt: new Date().toISOString() });
+          pingIndex();
+          showToast(`PP Pay ${enabled ? 'Enabled' : 'Disabled'} live!`);
+        };
+      }
+
+      const genBtn = document.querySelector('#page-settings button[onclick*="General settings saved"]');
+      if (genBtn) {
+        genBtn.onclick = async () => {
+          const inputs = document.querySelectorAll('#page-settings .card')[1]?.querySelectorAll('input, select') || [];
+          const cfg = {
+            siteTitle: inputs[0]?.value || 'Subway Rewards',
+            signupBonus: Number(inputs[1]?.value || 20),
+            referralBonus: Number(inputs[2]?.value || 50),
+            themeColor: inputs[3]?.value || 'Green',
+            updatedAt: new Date().toISOString()
+          };
+          await dbPut('settings/general', cfg);
+          pingIndex();
+          showToast('General settings synced to Firebase!');
+        };
+      }
+    })();
 
   </script>
 </body>
