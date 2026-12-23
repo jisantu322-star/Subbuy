@@ -4013,6 +4013,103 @@
       }, true);
     })();
 
+
+    // ===== LIVE MINIMUM DEPOSIT SYNC FROM FIREBASE RTDB =====
+    (function wireLiveMinDepositFromFirebase() {
+      const DB = 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+      window.__SUBWAY_MIN_DEPOSIT = Number(window.__SUBWAY_MIN_DEPOSIT || 439);
+
+      function applyMinDepositUI(minAmt) {
+        const val = Math.max(1, Number(minAmt || 439));
+        window.__SUBWAY_MIN_DEPOSIT = val;
+
+        const depSec = document.getElementById('screen-deposit');
+        if (depSec) {
+          depSec.querySelectorAll('p').forEach(p => {
+            if (/minimum\s*₹/i.test(p.textContent || '')) {
+              p.textContent = `Minimum ₹${val.toLocaleString('en-IN')}`;
+            }
+          });
+        }
+
+        const noticeModal = document.getElementById('notice-modal');
+        if (noticeModal) {
+          noticeModal.querySelectorAll('.notice-item').forEach(item => {
+            if (/minimum deposit is\s*₹/i.test(item.textContent || '')) {
+              item.innerHTML = `<span class="ni-icon">↗</span> Minimum deposit is ₹${val.toLocaleString('en-IN')}`;
+            }
+          });
+        }
+
+        const num = parseInt(document.getElementById('deposit-amount')?.value || 0, 10);
+        const cta = document.getElementById('deposit-cta');
+        if (cta && !cta.textContent.toLowerCase().includes('paused')) {
+          if (num >= val) {
+            cta.classList.remove('disabled');
+            cta.textContent = `Pay ₹${num.toLocaleString('en-IN')}`;
+          } else {
+            cta.classList.add('disabled');
+            cta.textContent = num > 0 ? `Minimum ₹${val.toLocaleString('en-IN')}` : 'Enter an amount';
+          }
+        }
+      }
+
+      window.onDepositInput = function(val) {
+        const num = parseInt(val || 0, 10);
+        const minAmt = Number(window.__SUBWAY_MIN_DEPOSIT || 439);
+        const cta = document.getElementById('deposit-cta');
+        if (!cta) return;
+        if (num >= minAmt) {
+          cta.classList.remove('disabled');
+          cta.textContent = `Pay ₹${num.toLocaleString('en-IN')}`;
+        } else {
+          cta.classList.add('disabled');
+          cta.textContent = num > 0 ? `Minimum ₹${minAmt.toLocaleString('en-IN')}` : 'Enter an amount';
+        }
+      };
+
+      const origSubmit = window.submitDeposit;
+      window.submitDeposit = function() {
+        const num = parseInt(document.getElementById('deposit-amount')?.value || 0, 10);
+        const minAmt = Number(window.__SUBWAY_MIN_DEPOSIT || 439);
+        if (num >= minAmt) {
+          if (typeof origSubmit === 'function') return origSubmit();
+          showToast(`Opening UPI payment for ₹${num}`);
+        } else {
+          showToast(`Minimum deposit is ₹${minAmt.toLocaleString('en-IN')}`);
+        }
+      };
+
+      async function fetchLiveMinDeposit() {
+        try {
+          const [gwWatch, gwPP, genCfg] = await Promise.all([
+            fetch(`${DB}/gateways/watchpay.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`${DB}/gateways/pppay.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`${DB}/settings/general.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+          ]);
+          const candidates = [
+            gwWatch && gwWatch.enabled !== false ? Number(gwWatch.minAmount) : NaN,
+            gwPP && gwPP.enabled !== false ? Number(gwPP.minAmount) : NaN,
+            gwWatch ? Number(gwWatch.minAmount) : NaN,
+            genCfg ? Number(genCfg.minDeposit) : NaN
+          ].filter(n => Number.isFinite(n) && n > 0);
+          if (candidates.length) {
+            applyMinDepositUI(candidates[0]);
+          }
+        } catch (_) {}
+      }
+
+      try {
+        const bc = new BroadcastChannel('subway_live_sync_v1');
+        bc.onmessage = (ev) => {
+          if (ev?.data?.type === 'refresh') fetchLiveMinDeposit();
+        };
+      } catch (_) {}
+
+      fetchLiveMinDeposit();
+      setInterval(fetchLiveMinDeposit, 3000);
+    })();
+
   </script>
 </body>
 </html>
