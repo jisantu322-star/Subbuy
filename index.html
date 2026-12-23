@@ -3723,6 +3723,52 @@
 
     applyLoggedInProfileUI();
 
+
+    // ===== AUTO-FILL REFERRAL CODE FROM URL (?ref= / ?invite= / ?code=) =====
+    (function autoFillReferralFromUrl() {
+      function readRefParam() {
+        try {
+          const params = new URLSearchParams(window.location.search || '');
+          const raw = params.get('ref') || params.get('invite') || params.get('code') || '';
+          if (raw) return String(raw).trim().toUpperCase();
+        } catch (_) {}
+        try {
+          const m = (window.location.href || '').match(/[?&](?:ref|invite|code)=([A-Za-z0-9_-]+)/i);
+          if (m && m[1]) return decodeURIComponent(m[1]).trim().toUpperCase();
+        } catch (_) {}
+        return '';
+      }
+
+      function applyRefToInput() {
+        const refCode = readRefParam();
+        if (!refCode) return;
+        try { localStorage.setItem('subway_pending_ref', refCode); } catch (_) {}
+
+        const invInp = document.getElementById('invite-input');
+        if (!invInp) return;
+        if (!invInp.value || invInp.value.trim().toUpperCase() !== refCode) {
+          invInp.value = refCode;
+        }
+        if (typeof updateFilled === 'function') updateFilled(invInp);
+        if (typeof checkInvite === 'function') checkInvite(invInp);
+
+        const note = document.getElementById('invite-note');
+        if (note) {
+          note.style.display = 'flex';
+          note.textContent = `✓ Referral code ${refCode} applied`;
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', applyRefToInput);
+      } else {
+        applyRefToInput();
+      }
+      window.addEventListener('load', applyRefToInput);
+      setTimeout(applyRefToInput, 300);
+      setTimeout(applyRefToInput, 1200);
+    })();
+
   </script>
 </body>
 </html>
