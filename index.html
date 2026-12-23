@@ -2681,9 +2681,43 @@
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => t.style.display = 'none', 2000);
     }
+    function getSubwayReferralLink() {
+      try {
+        const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+        const codeEl = document.querySelector('#screen-invite .inv-code');
+        const code = String(authUser?.refCode || codeEl?.textContent || '8B0C84B').trim().toUpperCase();
+        const origin = window.location.origin || 'https://subbuy-eight.vercel.app';
+        return `${origin}/?ref=${encodeURIComponent(code)}`;
+      } catch (_) {
+        return 'https://subbuy-eight.vercel.app/?ref=8B0C84B';
+      }
+    }
+
+    function copyTextSafe(text) {
+      const val = String(text || '');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(val).catch(() => fallbackCopyText(val));
+      }
+      return Promise.resolve(fallbackCopyText(val));
+    }
+
+    function fallbackCopyText(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (_) {}
+    }
+
     function copyCode() {
-      navigator.clipboard?.writeText('8B0C84B');
-      showToast('Invite code copied!');
+      const link = getSubwayReferralLink();
+      copyTextSafe(link);
+      showToast('Referral link copied!');
     }
 
     // Leaderboard
@@ -3075,19 +3109,44 @@
           fetch(`${SUBWAY_DB_URL}/settings/flipConfig.json`).then(r => r.ok ? r.json() : null).catch(() => null)
         ]);
 
-        // 1. Live Plans from Admin Panel
+        // 1. Live Plans & Custom Tier Tabs from Admin Panel
+        const planTabsCfg = await fetch(`${SUBWAY_DB_URL}/settings/planTabs.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+        const tabLabels = {
+          snack: planTabsCfg?.snack || 'Snack',
+          meal: planTabsCfg?.meal || 'Meal',
+          feast: planTabsCfg?.feast || 'Feast'
+        };
+
         if (plansObj && typeof plansObj === 'object') {
           const list = Object.values(plansObj).filter(p => p && typeof p === 'object');
-          if (list.length) {
-            const snack = list.filter(p => String(p.tier || 'snack').toLowerCase() === 'snack');
-            const meal  = list.filter(p => String(p.tier || '').toLowerCase() === 'meal');
-            const feast = list.filter(p => String(p.tier || '').toLowerCase() === 'feast' || String(p.type || '').toLowerCase() === 'vip');
-            if (snack.length) plansData.snack.items = snack.map(p => ({ name: p.name, price: '₹' + Number(p.price || 0).toLocaleString('en-IN'), days: `${p.days || 1} days`, daily: '₹' + Number(p.daily || 0).toLocaleString('en-IN'), total: '₹' + (Number(p.daily || 0) * Number(p.days || 1)).toLocaleString('en-IN') }));
-            if (meal.length)  plansData.meal.items  = meal.map(p => ({ name: p.name, price: '₹' + Number(p.price || 0).toLocaleString('en-IN'), days: `${p.days || 1} days`, daily: '₹' + Number(p.daily || 0).toLocaleString('en-IN'), total: '₹' + (Number(p.daily || 0) * Number(p.days || 1)).toLocaleString('en-IN') }));
-            if (feast.length) plansData.feast.items = feast.map(p => ({ name: p.name, price: '₹' + Number(p.price || 0).toLocaleString('en-IN'), days: `${p.days || 1} days`, daily: '₹' + Number(p.daily || 0).toLocaleString('en-IN'), total: '₹' + (Number(p.daily || 0) * Number(p.days || 1)).toLocaleString('en-IN') }));
-            const activeTierBtn = document.querySelector('.tier-tab.active');
-            const activeTier = activeTierBtn ? activeTierBtn.textContent.toLowerCase().includes('meal') ? 'meal' : activeTierBtn.textContent.toLowerCase().includes('feast') ? 'feast' : 'snack' : 'snack';
-            renderPlans(activeTier);
+          const byTier = (t) => list.filter(p => String(p.tier || 'snack').toLowerCase() === t);
+          const mapItem = (p) => ({
+            name: p.name,
+            price: '₹' + Number(p.price || 0).toLocaleString('en-IN'),
+            days: `${p.days || 1} days`,
+            daily: '₹' + Number(p.daily || 0).toLocaleString('en-IN'),
+            total: '₹' + (Number(p.daily || 0) * Number(p.days || 1)).toLocaleString('en-IN')
+          });
+
+          if (byTier('snack').length) plansData.snack.items = byTier('snack').map(mapItem);
+          if (byTier('meal').length)  plansData.meal.items  = byTier('meal').map(mapItem);
+          if (byTier('feast').length) plansData.feast.items = byTier('feast').map(mapItem);
+
+          plansData.snack.label = String(tabLabels.snack).toUpperCase();
+          plansData.meal.label  = String(tabLabels.meal).toUpperCase();
+          plansData.feast.label = String(tabLabels.feast).toUpperCase();
+
+          const tierTabsWrap = document.querySelector('#screen-plans .tier-tabs');
+          if (tierTabsWrap) {
+            const tiers = ['snack', 'meal', 'feast'];
+            tierTabsWrap.style.gridTemplateColumns = 'repeat(3, 1fr)';
+            const currentActive = ['snack', 'meal', 'feast'].includes(window.__subwayActiveTier) ? window.__subwayActiveTier : 'snack';
+            tierTabsWrap.innerHTML = tiers.map(t => {
+              const cnt = (plansData[t]?.items || []).length;
+              const activeCls = currentActive === t ? 'active' : '';
+              return `<button class="tier-tab ${activeCls}" onclick="window.__subwayActiveTier='${t}'; renderPlans('${t}', this)"><strong>${tabLabels[t]}</strong><span>${cnt} plans</span></button>`;
+            }).join('');
+            renderPlans(currentActive);
           }
         }
 
@@ -3153,8 +3212,88 @@
       } catch (_) {}
     }
 
+    function syncInviteReferralUI() {
+      try {
+        const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+        const code = String(authUser?.refCode || '8B0C84B').trim().toUpperCase();
+        const link = `${window.location.origin}/?ref=${encodeURIComponent(code)}`;
+        const codeEl = document.querySelector('#screen-invite .inv-code');
+        if (codeEl) codeEl.textContent = code;
+        const heroCard = document.querySelector('#screen-invite .invite-hero-card > div:first-child');
+        if (heroCard) {
+          const linkDiv = heroCard.querySelector('div:last-child');
+          if (linkDiv) linkDiv.textContent = link;
+        }
+        const accChip = document.querySelector('#screen-account .chip-gold');
+        if (accChip && authUser?.refCode) accChip.textContent = code;
+      } catch (_) {}
+    }
+
+    window.shareReferralLink = function() {
+      const link = getSubwayReferralLink();
+      copyTextSafe(link);
+      if (navigator.share) {
+        navigator.share({ title: 'Subway Invite', text: 'Join Subway with my referral link:', url: link }).catch(() => {});
+      } else {
+        showToast('Referral link copied!');
+      }
+    };
+
+    const shareBtn = document.querySelector('#screen-invite button[onclick*="Share link ready"]');
+    if (shareBtn) shareBtn.setAttribute('onclick', 'shareReferralLink()');
+
+    syncInviteReferralUI();
     syncSubwayFromFirebase();
-    setInterval(syncSubwayFromFirebase, 6000);
+    setInterval(() => { syncInviteReferralUI(); syncSubwayFromFirebase(); }, 6000);
+
+
+    // ===== INSTANT CROSS-TAB + FIREBASE RTDB LIVE SYNC WITH ADMIN PANEL =====
+    (function enableInstantLiveConnect() {
+      const DB = 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+      let bc = null;
+      try { bc = new BroadcastChannel('subway_live_sync_v1'); } catch (_) {}
+      if (bc) {
+        bc.onmessage = (ev) => {
+          if (ev?.data?.type === 'refresh') {
+            if (typeof syncSubwayFromFirebase === 'function') syncSubwayFromFirebase();
+            if (typeof syncInviteReferralUI === 'function') syncInviteReferralUI();
+          }
+        };
+      }
+      window.addEventListener('storage', (ev) => {
+        if (!ev || !ev.key) return;
+        if (['subway_branding_config', 'subway_flip_config', 'subway_users_data', 'subway_accounts_v1'].includes(ev.key)) {
+          if (typeof syncSubwayFromFirebase === 'function') syncSubwayFromFirebase();
+          if (typeof syncInviteReferralUI === 'function') syncInviteReferralUI();
+        }
+      });
+
+      const origSync = window.syncSubwayFromFirebase;
+      window.syncSubwayFromFirebase = async function() {
+        if (typeof origSync === 'function') await origSync();
+        try {
+          const [genCfg, gwWatch] = await Promise.all([
+            fetch(`${DB}/settings/general.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`${DB}/gateways/watchpay.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+          ]);
+          if (genCfg && genCfg.siteTitle) {
+            document.title = `${genCfg.siteTitle} — Smart Rewards`;
+          }
+          if (gwWatch && gwWatch.enabled === false) {
+            const cta = document.getElementById('deposit-cta');
+            if (cta) {
+              cta.classList.add('disabled');
+              cta.textContent = 'Recharge temporarily paused';
+            }
+          }
+        } catch (_) {}
+      };
+
+      setInterval(() => {
+        if (typeof syncSubwayFromFirebase === 'function') syncSubwayFromFirebase();
+        if (typeof syncInviteReferralUI === 'function') syncInviteReferralUI();
+      }, 3000);
+    })();
 
   </script>
 </body>
