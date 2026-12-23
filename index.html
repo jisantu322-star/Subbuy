@@ -3088,17 +3088,70 @@
     })();
 
 
-    // Wire Plan Buy Now button to /api/buy-plan (auto balance deduct + upline product commission)
+    // Wire Plan Buy Now button: check recharge balance first; if insufficient, show toast + redirect to Deposit with plan price prefilled
+    window.prepareDepositForPlan = function(amount, planName) {
+      const amt = Math.max(0, Number(amount || 0));
+      const amtInput = document.getElementById('deposit-amount');
+      if (amtInput) {
+        amtInput.value = amt > 0 ? String(amt) : '';
+        const box = amtInput.closest('.field-box');
+        if (box) box.classList.toggle('has-value', amt > 0);
+      }
+      const presets = document.querySelectorAll('#screen-deposit .preset-btn');
+      presets.forEach(btn => {
+        const txt = String(btn.textContent || '').replace(/[^0-9]/g, '');
+        btn.classList.toggle('active', Number(txt) === amt);
+      });
+      if (typeof onDepositInput === 'function') onDepositInput(amt);
+      const cta = document.getElementById('deposit-cta');
+      if (cta && amt >= 439) {
+        cta.classList.remove('disabled');
+        cta.textContent = `Pay ₹${amt.toLocaleString('en-IN')}`;
+      }
+      if (planName) {
+        try { localStorage.setItem('subway_pending_plan_buy', JSON.stringify({ planName, price: amt })); } catch (_) {}
+      }
+    };
+
     window.buySubwayPlan = async function(planName, price, daily, days) {
       const phone = (localStorage.getItem('solar_app_session_v1') || localStorage.getItem('subway_user_phone') || '3123123123').replace(/\D/g, '') || '3123123123';
+      const planPrice = Number(price || 0);
+      const dbUrl = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL) || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+      // Check latest recharge balance from Firebase (fallback to local UI/storage)
+      let currentRechargeBal = 0;
+      try {
+        const uRes = await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}.json`);
+        if (uRes.ok) {
+          const remoteUser = await uRes.json();
+          if (remoteUser && typeof remoteUser === 'object') {
+            currentRechargeBal = Number(remoteUser.rechargeBalance ?? remoteUser.balance ?? 0);
+          }
+        }
+      } catch (_) {}
+
+      if (!currentRechargeBal) {
+        try {
+          const walletText = document.querySelector('#screen-account .bal-row strong')?.textContent || '0';
+          currentRechargeBal = Number(String(walletText).replace(/[^0-9.]/g, '')) || 0;
+        } catch (_) {}
+      }
+
+      if (planPrice > 0 && currentRechargeBal < planPrice) {
+        showToast('Insufficient balance');
+        if (typeof goTab === 'function') goTab('deposit');
+        setTimeout(() => prepareDepositForPlan(planPrice, planName), 60);
+        return;
+      }
+
       showToast(`Activating ${planName}...`);
       try {
         const res = await fetch('/api/buy-plan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, planName, price: Number(price), daily: Number(daily), days: Number(days) })
+          body: JSON.stringify({ phone, planName, price: planPrice, daily: Number(daily), days: Number(days) })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
           showToast(`${planName} activated! Daily income at 12:00 AM.`);
           if (typeof data.rechargeBalance !== 'undefined') {
@@ -3106,12 +3159,18 @@
           }
           return;
         }
-        showToast(data.error || 'Purchase failed');
+        const errMsg = String(data.error || data.message || 'Purchase failed');
+        if (/insufficient|balance|low/i.test(errMsg)) {
+          showToast('Insufficient balance');
+          if (typeof goTab === 'function') goTab('deposit');
+          setTimeout(() => prepareDepositForPlan(planPrice, planName), 60);
+          return;
+        }
+        showToast(errMsg);
       } catch (err) {
         showToast('Network error: ' + err.message);
       }
     };
-
 
     // ===== LIVE FIREBASE RTDB SYNC (PRODUCTS, BALANCES, BLOCK, BRANDING, FLIP) =====
     const SUBWAY_DB_URL = 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -3767,6 +3826,23 @@
       window.addEventListener('load', applyRefToInput);
       setTimeout(applyRefToInput, 300);
       setTimeout(applyRefToInput, 1200);
+    })();
+
+
+    (function wirePendingPlanDepositPrefill() {
+      const origGo = window.goTab;
+      if (typeof origGo !== 'function') return;
+      window.goTab = function(tab, save = true) {
+        origGo(tab, save);
+        if (tab === 'deposit') {
+          try {
+            const pending = JSON.parse(localStorage.getItem('subway_pending_plan_buy') || 'null');
+            if (pending && Number(pending.price) > 0 && typeof prepareDepositForPlan === 'function') {
+              prepareDepositForPlan(Number(pending.price), pending.planName);
+            }
+          } catch (_) {}
+        }
+      };
     })();
 
   </script>
