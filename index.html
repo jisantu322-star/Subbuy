@@ -3295,6 +3295,120 @@
       }, 3000);
     })();
 
+
+    // ===== APPLY LIVE INVITE SETTINGS FROM ADMIN PANEL =====
+    window.applySubwayInviteConfig = function(cfg) {
+      if (!cfg || typeof cfg !== 'object') return;
+      const pct = Number(cfg.firstDepositPct ?? 80);
+      const eyebrow = document.querySelector('#screen-invite .eyebrow');
+      if (eyebrow && cfg.eyebrow) eyebrow.textContent = cfg.eyebrow;
+
+      const titleEl = document.querySelector('#screen-invite .page-title');
+      if (titleEl && cfg.title) {
+        const parts = String(cfg.title).split(',');
+        titleEl.innerHTML = parts.length > 1 ? `${parts[0]},<br/>${parts.slice(1).join(',').trim()}` : cfg.title;
+      }
+
+      const subEl = document.querySelector('#screen-invite > p');
+      if (subEl) subEl.textContent = cfg.subtitle || `You get ${pct}% of each friend's first deposit.`;
+
+      const codeLabel = document.querySelector('#screen-invite .invite-hero-card small');
+      if (codeLabel && cfg.codeLabel) codeLabel.textContent = cfg.codeLabel;
+
+      const badgeStrong = document.querySelector('#screen-invite .inv-badge strong');
+      if (badgeStrong) badgeStrong.textContent = `${pct}%`;
+      const badgeSpan = document.querySelector('#screen-invite .inv-badge span');
+      if (badgeSpan && cfg.badgeSub) badgeSpan.textContent = cfg.badgeSub;
+
+      const invBtns = document.querySelectorAll('#screen-invite .action-grid button');
+      if (invBtns[0] && cfg.copyLabel) invBtns[0].textContent = cfg.copyLabel;
+      if (invBtns[1] && cfg.shareLabel) invBtns[1].textContent = cfg.shareLabel;
+
+      const cards = document.querySelectorAll('#screen-invite .card');
+      if (cards[0]) {
+        const h = cards[0].querySelector('h3');
+        if (h && cfg.rewardsTitle) h.textContent = cfg.rewardsTitle;
+        const smalls = cards[0].querySelectorAll('.reward-item small');
+        if (smalls[0] && cfg.friendsLabel) smalls[0].textContent = cfg.friendsLabel;
+        if (smalls[1] && cfg.depositedLabel) smalls[1].textContent = cfg.depositedLabel;
+        if (smalls[2] && cfg.earnedLabel) smalls[2].textContent = cfg.earnedLabel;
+      }
+      if (cards[1]) {
+        const h = cards[1].querySelector('h3');
+        if (h && cfg.hiwTitle) h.textContent = cfg.hiwTitle;
+      }
+
+      const steps = document.querySelectorAll('#screen-invite .hiw-step');
+      if (steps[0]) {
+        if (cfg.step1Title) steps[0].querySelector('.hiw-title').textContent = cfg.step1Title;
+        if (cfg.step1Sub) steps[0].querySelector('.hiw-sub').textContent = cfg.step1Sub;
+      }
+      if (steps[1]) {
+        if (cfg.step2Title) steps[1].querySelector('.hiw-title').textContent = cfg.step2Title;
+        if (cfg.step2Text) steps[1].querySelector('.hiw-sub').textContent = cfg.step2Text;
+      }
+      if (steps[2]) {
+        if (cfg.step3Title) steps[2].querySelector('.hiw-title').textContent = cfg.step3Title;
+        if (cfg.step3Sub) steps[2].querySelector('.hiw-sub').textContent = cfg.step3Sub;
+      }
+
+      const bannerSpan = document.querySelector('#screen-invite .invite-info-banner span');
+      if (bannerSpan && cfg.bannerText) bannerSpan.textContent = cfg.bannerText;
+
+      const circleCard = document.querySelector('#screen-invite .card[style*="text-align:center"]');
+      if (circleCard) {
+        const ch = circleCard.querySelector('h3');
+        if (ch && cfg.circleTitle) ch.textContent = cfg.circleTitle;
+        const circleP = circleCard.querySelector('p');
+        if (circleP) {
+          circleP.textContent = cfg.circleText || `No first deposits yet. When a friend adds money for the first time, you get ${pct}% and it shows here.`;
+        }
+      }
+      window.__SUBWAY_INVITE_CFG = cfg;
+    };
+
+    const _origGetRefLink = window.getSubwayReferralLink;
+    window.getSubwayReferralLink = function() {
+      const cfg = window.__SUBWAY_INVITE_CFG || {};
+      try {
+        const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+        const codeEl = document.querySelector('#screen-invite .inv-code');
+        const code = String(authUser?.refCode || codeEl?.textContent || '8B0C84B').trim().toUpperCase();
+        const origin = (cfg.baseUrl || window.location.origin || 'https://subbuy-eight.vercel.app').replace(/\/+$/, '');
+        return `${origin}/?ref=${encodeURIComponent(code)}`;
+      } catch (_) {
+        return typeof _origGetRefLink === 'function' ? _origGetRefLink() : 'https://subbuy-eight.vercel.app/?ref=8B0C84B';
+      }
+    };
+
+    const _origSyncInviteUI = window.syncInviteReferralUI;
+    window.syncInviteReferralUI = function() {
+      if (typeof _origSyncInviteUI === 'function') _origSyncInviteUI();
+      try {
+        const localCfg = JSON.parse(localStorage.getItem('subway_invite_config') || 'null');
+        if (localCfg) applySubwayInviteConfig(localCfg);
+      } catch (_) {}
+      const codeEl = document.querySelector('#screen-invite .inv-code');
+      const heroCard = document.querySelector('#screen-invite .invite-hero-card > div:first-child');
+      if (heroCard) {
+        const linkDiv = heroCard.querySelector('div:last-child');
+        if (linkDiv) linkDiv.textContent = getSubwayReferralLink();
+      }
+    };
+
+    const _origSyncSubway = window.syncSubwayFromFirebase;
+    window.syncSubwayFromFirebase = async function() {
+      if (typeof _origSyncSubway === 'function') await _origSyncSubway();
+      try {
+        const invCfg = await fetch(`${SUBWAY_DB_URL}/settings/invite.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+        if (invCfg && typeof invCfg === 'object') {
+          try { localStorage.setItem('subway_invite_config', JSON.stringify(invCfg)); } catch (_) {}
+          applySubwayInviteConfig(invCfg);
+          syncInviteReferralUI();
+        }
+      } catch (_) {}
+    };
+
   </script>
 </body>
 </html>
