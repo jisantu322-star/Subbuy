@@ -3251,8 +3251,31 @@
         await executeSubwayPlanPurchase(pending.planName, pending.price, pending.daily, pending.days);
       } else {
         showToast('Insufficient balance');
+        try {
+          localStorage.setItem('subway_pending_plan_buy', JSON.stringify({
+            planName: pending.planName,
+            price: pending.price
+          }));
+        } catch (_) {}
         if (typeof goTab === 'function') goTab('deposit');
-        setTimeout(() => prepareDepositForPlan(pending.price, pending.planName), 60);
+        setTimeout(() => {
+          if (typeof window.prefillDepositAmount === 'function') {
+            window.prefillDepositAmount(pending.price, pending.planName);
+          } else if (typeof prepareDepositForPlan === 'function') {
+            prepareDepositForPlan(pending.price, pending.planName);
+          }
+          const inp = document.getElementById('deposit-amount');
+          const cta = document.getElementById('deposit-cta');
+          const amt = Math.max(0, Number(pending.price || 0));
+          if (inp && amt > 0) {
+            inp.value = String(amt);
+            if (typeof onDepositInput === 'function') onDepositInput(amt);
+          }
+          if (cta && amt >= 439) {
+            cta.classList.remove('disabled');
+            cta.textContent = `Pay ₹${amt.toLocaleString('en-IN')}`;
+          }
+        }, 80);
       }
     };
 
@@ -3940,8 +3963,12 @@
         if (tab === 'deposit') {
           try {
             const pending = JSON.parse(localStorage.getItem('subway_pending_plan_buy') || 'null');
-            if (pending && Number(pending.price) > 0 && typeof prepareDepositForPlan === 'function') {
-              prepareDepositForPlan(Number(pending.price), pending.planName);
+            if (pending && Number(pending.price) > 0) {
+              if (typeof window.prefillDepositAmount === 'function') {
+                window.prefillDepositAmount(Number(pending.price), pending.planName);
+              } else if (typeof prepareDepositForPlan === 'function') {
+                prepareDepositForPlan(Number(pending.price), pending.planName);
+              }
             }
           } catch (_) {}
         }
