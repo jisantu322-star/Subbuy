@@ -1548,47 +1548,57 @@
 
   
     .confirm-sheet-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.48);
+      position: fixed; inset: 0; background: rgba(10, 20, 12, 0.52);
       backdrop-filter: blur(4px); display: none; align-items: flex-end;
-      justify-content: center; z-index: 320;
+      justify-content: center; z-index: 999;
     }
     .confirm-sheet-backdrop.open { display: flex; }
     .confirm-sheet {
       width: 100%; max-width: 440px; background: #fbfbf9;
-      border-radius: 28px 28px 0 0; padding: 18px 18px 24px;
+      border-radius: 28px 28px 0 0; padding: 10px 18px 24px;
       box-shadow: 0 -10px 40px rgba(0,0,0,0.24);
-      animation: slideUp 0.24s ease;
+      animation: slideUp 0.22s ease;
+    }
+    .cs-handle {
+      width: 44px; height: 5px; border-radius: 999px;
+      background: #e3ddd0; margin: 0 auto 12px;
     }
     .cs-plan-card {
-      background: #ffffff; border-radius: 20px; padding: 12px;
+      background: #ffffff; border-radius: 20px; padding: 12px 14px;
       display: flex; align-items: center; gap: 12px;
-      box-shadow: var(--shadow-card); margin-bottom: 14px;
+      box-shadow: 0 8px 24px rgba(17,24,18,0.06), 0 2px 0 #ebe5d8;
+      border: 1px solid #f0ece2; margin-bottom: 12px;
     }
     .cs-thumb {
-      width: 78px; height: 78px; border-radius: 16px;
+      width: 82px; height: 82px; border-radius: 16px;
       background: linear-gradient(160deg, #0b4d18, #06280c);
       color: #f8d208; display: flex; flex-direction: column;
       align-items: center; justify-content: center; font-weight: 900;
-      font-size: 11px; flex-shrink: 0;
+      font-size: 11px; flex-shrink: 0; overflow: hidden;
     }
     .cs-payout-box {
-      background: #eef8ef; border: 1.5px solid #c7e8cb;
-      border-radius: 18px; padding: 14px 16px; margin-bottom: 14px;
+      background: #f5f2e8; border: 1.5px solid #e7e1d2;
+      border-radius: 18px; padding: 14px; margin-bottom: 12px;
+      display: flex; align-items: flex-start; gap: 12px;
+    }
+    .cs-payout-icon {
+      width: 42px; height: 42px; border-radius: 13px;
+      background: linear-gradient(145deg, #16b823, #00730b);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0; box-shadow: 0 4px 0 #004706;
     }
     .cs-bal-row {
-      background: #ffffff; border-radius: 16px; padding: 14px 16px;
+      background: transparent; padding: 8px 4px;
       display: flex; justify-content: space-between; align-items: center;
-      box-shadow: var(--shadow-card); margin-bottom: 12px;
-      font-size: 14.5px; font-weight: 700;
+      font-size: 15px; font-weight: 700;
     }
     .cs-note {
-      background: var(--cream); border-radius: 14px; padding: 12px 14px;
-      font-size: 12.5px; line-height: 1.45; color: #3d463e;
-      margin-bottom: 14px; font-weight: 600;
+      background: transparent; padding: 2px 4px 14px;
+      font-size: 13px; line-height: 1.45; color: var(--muted); font-weight: 500;
     }
     .btn-3d.warn {
-      background: linear-gradient(180deg, #e79d00 0%, #c47e00 100%);
-      box-shadow: 0 5px 0 #7e4e00, 0 10px 20px rgba(196, 126, 0, 0.25);
+      background: linear-gradient(180deg, #0fa51a 0%, #007d0c 100%);
+      box-shadow: 0 5px 0 #005508, 0 10px 20px rgba(0, 138, 14, 0.28);
     }
 
   </style>
@@ -2458,30 +2468,39 @@
   <!-- ========== CONFIRM PURCHASE BOTTOM SHEET ========== -->
   <div id="confirm-purchase-backdrop" class="confirm-sheet-backdrop" onclick="if(event.target===this) closeConfirmPurchaseSheet()">
     <div class="confirm-sheet">
+      <div class="cs-handle"></div>
       <div class="sheet-head">
-        <h2 style="font-size:21px;font-weight:800;">Confirm purchase</h2>
+        <h2 style="font-size:22px;font-weight:800;">Confirm purchase</h2>
         <button class="sheet-close" onclick="closeConfirmPurchaseSheet()">✕</button>
       </div>
       <div class="cs-plan-card">
-        <div class="cs-thumb" id="cs-thumb">🥪🥤<span id="cs-tier-tag" style="margin-top:4px;font-size:9.5px;">PLAN</span></div>
-        <div style="flex:1;min-width:0;">
-          <div id="cs-plan-name" style="font-size:17px;font-weight:800;">Plan A</div>
-          <div id="cs-plan-days" style="font-size:12.5px;color:var(--muted);font-weight:600;">3 days</div>
+        <div class="cs-thumb" id="cs-thumb">
+          <div style="font-size:9px;letter-spacing:0.6px;color:#fff;opacity:0.9;">SUBWAY</div>
+          <div style="font-size:24px;line-height:1.1;">🥪🥤</div>
+          <span id="cs-tier-tag" style="margin-top:2px;font-size:9px;">MEAL</span>
         </div>
-        <div id="cs-plan-price" style="font-size:22px;font-weight:900;color:var(--text);">₹1,249</div>
+        <div style="flex:1;min-width:0;">
+          <div id="cs-tier-label" style="font-size:11px;font-weight:800;letter-spacing:0.8px;color:var(--green);text-transform:uppercase;">MEAL</div>
+          <div id="cs-plan-name" style="font-size:18px;font-weight:800;margin-top:1px;">Plan A</div>
+          <div id="cs-plan-days" style="font-size:13px;color:var(--muted);font-weight:600;margin-top:2px;">📅 3 days</div>
+        </div>
+        <div id="cs-plan-price" style="font-size:23px;font-weight:900;color:var(--text);">₹1,249</div>
       </div>
       <div class="cs-payout-box">
-        <div id="cs-daily-line" style="font-size:18px;font-weight:900;color:var(--green-dark);">+₹5,517 every day</div>
-        <div id="cs-total-line" style="font-size:12.5px;color:#2c5631;margin-top:4px;line-height:1.4;">₹16,553 in total, added to your withdrawal balance every night at 12:00 AM.</div>
+        <div class="cs-payout-icon">✦</div>
+        <div style="flex:1;min-width:0;">
+          <div id="cs-daily-line" style="font-size:17px;font-weight:900;color:var(--green-dark);">+₹5,517 every day</div>
+          <div id="cs-total-line" style="font-size:12.5px;color:#4a564b;margin-top:3px;line-height:1.45;">₹16,553 in total, added to your withdrawal balance every night at 12:00 AM for 3 days, starting tonight.</div>
+        </div>
       </div>
       <div class="cs-bal-row">
-        <span style="color:var(--muted);">Deposit balance</span>
-        <strong id="cs-deposit-bal" style="font-size:16px;font-weight:900;">₹0</strong>
+        <span style="color:#3d463e;">💳 Deposit balance</span>
+        <strong id="cs-deposit-bal" style="font-size:16px;font-weight:900;color:var(--green-dark);">₹0</strong>
       </div>
       <div class="cs-note" id="cs-earnings-note">
         Your earnings (<span id="cs-earn-bal">₹0</span>) can be withdrawn but can't buy plans. Plans are bought with deposited money only.
       </div>
-      <button id="cs-action-btn" class="btn-3d warn" onclick="handleConfirmSheetAction()">Low balance · Deposit now</button>
+      <button id="cs-action-btn" class="btn-3d" onclick="handleConfirmSheetAction()">Low deposit balance · Deposit</button>
     </div>
   </div>
 
@@ -3271,19 +3290,21 @@
         planName, price: planPrice, daily: planDaily, days: planDays, hasEnoughBalance
       };
 
-      const activeTab = document.querySelector('#screen-plans .tier-tab.active strong')?.textContent || 'PLAN';
+      const activeTab = (document.querySelector('#screen-plans .tier-tab.active strong')?.textContent || 'MEAL').toUpperCase();
       const tierTag = document.getElementById('cs-tier-tag');
-      if (tierTag) tierTag.textContent = String(activeTab).toUpperCase() + 'WAY';
+      if (tierTag) tierTag.textContent = activeTab;
+      const tierLbl = document.getElementById('cs-tier-label');
+      if (tierLbl) tierLbl.textContent = activeTab;
       const nameEl = document.getElementById('cs-plan-name');
       if (nameEl) nameEl.textContent = planName;
       const daysEl = document.getElementById('cs-plan-days');
-      if (daysEl) daysEl.textContent = `${planDays} days`;
+      if (daysEl) daysEl.textContent = `📅 ${planDays} days`;
       const priceEl = document.getElementById('cs-plan-price');
       if (priceEl) priceEl.textContent = '₹' + planPrice.toLocaleString('en-IN');
       const dailyEl = document.getElementById('cs-daily-line');
       if (dailyEl) dailyEl.textContent = `+₹${planDaily.toLocaleString('en-IN')} every day`;
       const totalEl = document.getElementById('cs-total-line');
-      if (totalEl) totalEl.textContent = `₹${(planDaily * planDays).toLocaleString('en-IN')} in total, added to your withdrawal balance every night at 12:00 AM for ${planDays} days.`;
+      if (totalEl) totalEl.textContent = `₹${(planDaily * planDays).toLocaleString('en-IN')} in total, added to your withdrawal balance every night at 12:00 AM for ${planDays} days, starting tonight.`;
       const depEl = document.getElementById('cs-deposit-bal');
       if (depEl) depEl.textContent = '₹' + currentRechargeBal.toLocaleString('en-IN');
       const earnEl = document.getElementById('cs-earn-bal');
@@ -3296,7 +3317,7 @@
           actionBtn.textContent = 'Confirm purchase';
         } else {
           actionBtn.className = 'btn-3d warn';
-          actionBtn.textContent = 'Low balance · Deposit now';
+          actionBtn.textContent = 'Low deposit balance · Deposit';
         }
       }
 
@@ -3993,6 +4014,28 @@
       }
     };
     
+
+    (function ensureBuyButtonsOpenConfirmSheet() {
+      const container = document.getElementById('plans-container');
+      if (!container) return;
+      container.addEventListener('click', function(ev) {
+        const btn = ev.target.closest('button');
+        if (!btn) return;
+        const card = btn.closest('.plan-card');
+        if (!card) return;
+        const name = card.querySelector('.plan-name')?.textContent?.trim() || 'Plan';
+        const price = Number((card.querySelector('.plan-price')?.textContent || '0').replace(/[^0-9]/g, '')) || 0;
+        const stats = card.querySelectorAll('.stat-pill strong');
+        const daily = Number((stats[0]?.textContent || '0').replace(/[^0-9]/g, '')) || 0;
+        const days = Number((card.querySelector('.plan-days')?.textContent || '1').replace(/[^0-9]/g, '')) || 1;
+        if (typeof window.buySubwayPlan === 'function') {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          window.buySubwayPlan(name, price, daily, days);
+        }
+      }, true);
+    })();
+
   </script>
 </body>
 </html>
