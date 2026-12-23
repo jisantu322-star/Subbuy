@@ -4577,9 +4577,10 @@
         merged.forEach(w => {
           const amt = Number(w.amount || 0);
           const tax = Number(w.tax ?? Math.round(amt * 0.10));
+          const net = Number(w.netAmount ?? Math.max(0, amt - tax));
           const st = String(w.status || 'Pending').toLowerCase();
           if (st === 'paid' || st === 'approved' || st === 'completed' || st === 'success') {
-            received += amt;
+            received += net;
             totalTax += tax;
           } else if (st === 'pending' || st === 'processing') {
             onTheWay += amt;
