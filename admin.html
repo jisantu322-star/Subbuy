@@ -1415,6 +1415,424 @@
       }
     } catch (e) {}
 
+
+    // ===== FULL FIREBASE RTDB LIVE SYNC & WORKING ADMIN FUNCTIONS =====
+    const ADMIN_DB_URL = 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+    async function dbGet(path) {
+      try {
+        const res = await fetch(`${ADMIN_DB_URL}/${path}.json`);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (_) { return null; }
+    }
+
+    async function dbPatch(path, data) {
+      const res = await fetch(`${ADMIN_DB_URL}/${path}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      return res.ok;
+    }
+
+    async function dbPut(path, data) {
+      const res = await fetch(`${ADMIN_DB_URL}/${path}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      return res.ok;
+    }
+
+    async function dbDelete(path) {
+      const res = await fetch(`${ADMIN_DB_URL}/${path}.json`, { method: 'DELETE' });
+      return res.ok;
+    }
+
+    window.ADMIN_STATE = {
+      users: {},
+      plans: {},
+      recharges: {},
+      withdrawals: {},
+      bloggers: {},
+      redeems: {},
+      gateways: {}
+    };
+
+    async function sha256Hex(text) {
+      const buf = new TextEncoder().encode(String(text || ''));
+      const hash = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // Override Admin Login to support Firebase /settings/adminAuth hash + fallback
+    const _origHandleAdminLogin = window.handleAdminLogin;
+    window.handleAdminLogin = async function(e) {
+      e.preventDefault();
+      const u = document.getElementById('login-user').value.trim();
+      const p = document.getElementById('login-pass').value;
+      const err = document.getElementById('lock-err');
+      const remoteAuth = await dbGet('settings/adminAuth');
+      const localCreds = getAdminCreds();
+      let ok = false;
+      if (remoteAuth && remoteAuth.username && remoteAuth.passwordHash) {
+        const h = await sha256Hex(p);
+        ok = (u === String(remoteAuth.username) && h === String(remoteAuth.passwordHash));
+      } else {
+        ok = (u === localCreds.user && p === localCreds.pass);
+      }
+      if (ok) {
+        err.style.display = 'none';
+        try { sessionStorage.setItem('subway_admin_auth', '1'); } catch (_) {}
+        document.getElementById('admin-lock-screen').classList.add('unlocked');
+        showToast('Welcome back, Admin!');
+        syncAdminFromFirebase();
+      } else {
+        err.style.display = 'block';
+        err.textContent = 'Invalid username or password!';
+      }
+    };
+
+    // Override Update Admin Credentials to save SHA-256 hash to Firebase + localStorage
+    window.updateAdminCredentials = async function() {
+      const curU = document.getElementById('cur-admin-user').value.trim();
+      const curP = document.getElementById('cur-admin-pass').value;
+      const newU = document.getElementById('new-admin-user').value.trim();
+      const newP = document.getElementById('new-admin-pass').value;
+      const remoteAuth = await dbGet('settings/adminAuth');
+      const localCreds = getAdminCreds();
+      let validCur = false;
+      if (remoteAuth && remoteAuth.username && remoteAuth.passwordHash) {
+        const h = await sha256Hex(curP);
+        validCur = (curU === String(remoteAuth.username) && h === String(remoteAuth.passwordHash));
+      } else {
+        validCur = (curU === localCreds.user && curP === localCreds.pass);
+      }
+      if (!validCur) return showToast('Current username/password is wrong!');
+      if (!newU || newP.length < 6) return showToast('New password must be at least 6 chars!');
+      const newHash = await sha256Hex(newP);
+      await dbPut('settings/adminAuth', { username: newU, passwordHash: newHash, updatedAt: new Date().toISOString() });
+      try { localStorage.setItem('subway_admin_creds', JSON.stringify({ user: newU, pass: newP })); } catch (_) {}
+      document.getElementById('cur-admin-user').value = '';
+      document.getElementById('cur-admin-pass').value = '';
+      document.getElementById('new-admin-user').value = '';
+      document.getElementById('new-admin-pass').value = '';
+      showToast('Admin ID & Password synced to Firebase!');
+    };
+
+    // Members: Firebase-backed get/save/render/edit/block/add
+    window.getMembers = function() {
+      const map = window.ADMIN_STATE.users || {};
+      const arr = Object.entries(map).map(([k, u]) => {
+        const phone = String(u?.phone || u?.mobile || k || '').replace(/\D/g, '') || k;
+        return {
+          id: u?.id || ('SUB-' + phone.slice(-4)),
+          phone,
+          name: u?.name || ('User ' + phone.slice(-4)),
+          mobile: phone,
+          loginPass: u?.password || u?.loginPass || '••••',
+          withdrawPass: u?.withdrawPass || '—',
+          rechargeBal: Number(u?.rechargeBalance ?? u?.rechargeBal ?? 0),
+          activeBal: Number(u?.balance ?? u?.activeBal ?? 0),
+          incomeBal: Number(u?.activeBalance ?? u?.incomeBal ?? 0),
+          vip: u?.vipTier && u.vipTier !== 'VIP0' ? 'VIP Active' : (u?.vip || 'No VIP'),
+          status: u?.blocked ? 'Blocked' : 'Active'
+        };
+      });
+      if (arr.length) return arr;
+      try {
+        const raw = localStorage.getItem('subway_users_data');
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return defaultMembers;
+    };
+
+    window.updateUserBalances = async function() {
+      const id = document.getElementById('edit-user-id').value;
+      const list = getMembers();
+      const u = list.find(x => x.id === id || x.phone === id);
+      if (!u) return;
+      const phone = u.phone || u.mobile;
+      const wallet = parseFloat(document.getElementById('edit-recharge-bal').value || 0);
+      const withdrawal = parseFloat(document.getElementById('edit-active-bal').value || 0);
+      const inPlans = parseFloat(document.getElementById('edit-income-bal').value || 0);
+      const vip = document.getElementById('edit-vip-status').value;
+      const vipTier = vip === 'VIP Active' ? 'VIP1' : 'VIP0';
+
+      await dbPatch(`users/${encodeURIComponent(phone)}`, {
+        rechargeBalance: wallet,
+        balance: withdrawal,
+        activeBalance: inPlans,
+        vipTier
+      });
+      closeEditUserModal();
+      showToast(`${u.name} updated live in Firebase!`);
+      await syncAdminFromFirebase();
+    };
+
+    window.toggleBlockUser = async function(userId) {
+      const list = getMembers();
+      const u = list.find(x => x.id === userId || x.phone === userId);
+      if (!u) return;
+      const phone = u.phone || u.mobile;
+      const nextBlocked = u.status === 'Active';
+      await dbPatch(`users/${encodeURIComponent(phone)}`, { blocked: nextBlocked });
+      showToast(`${u.name} ${nextBlocked ? 'Blocked' : 'Unblocked'} live!`);
+      await syncAdminFromFirebase();
+    };
+
+    window.addUser = async function() {
+      const name = document.getElementById('u-name').value.trim();
+      const phone = document.getElementById('u-phone').value.replace(/\D/g, '');
+      const bal = parseFloat(document.getElementById('u-bal').value || 0);
+      const pass = document.getElementById('u-pass').value.trim() || '123456';
+      if (!name || !/^\d{10}$/.test(phone)) return showToast('Enter valid name & 10-digit phone');
+      const refCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+      await dbPut(`users/${phone}`, {
+        id: 'SUB-' + phone.slice(-4),
+        name, phone, mobile: phone, password: pass, refCode,
+        rechargeBalance: bal, balance: 0, activeBalance: 0, totalIncome: 0, totalWithdrawn: 0,
+        vipTier: 'VIP0', blocked: false, createdAt: new Date().toISOString()
+      });
+      showToast('User created in Firebase!');
+      openPage('members');
+      await syncAdminFromFirebase();
+    };
+
+    // Products: Firebase /plans live CRUD
+    function renderAdminProducts() {
+      const tbody = document.getElementById('products-tbody');
+      if (!tbody) return;
+      const plansObj = window.ADMIN_STATE.plans || {};
+      const entries = Object.entries(plansObj).filter(([, v]) => v && typeof v === 'object');
+      if (!entries.length) return;
+      tbody.innerHTML = entries.map(([key, p]) => {
+        const tier = String(p.tier || p.type || 'snack').toLowerCase();
+        const pillCls = tier === 'feast' || tier === 'vip' ? 'purple' : 'green';
+        return `<tr>
+          <td><strong>${p.name || key}</strong></td>
+          <td><span class="pill ${pillCls}">${tier}</span></td>
+          <td>₹${Number(p.price || 0).toLocaleString('en-IN')}</td>
+          <td>₹${Number(p.daily || 0).toLocaleString('en-IN')}</td>
+          <td>${Number(p.days || 1)} day(s) <button class="btn-sm btn-reject" style="margin-left:8px;" onclick="deleteAdminPlan('${key}')">Delete</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    window.addProductPrompt = async function() {
+      const name = prompt('Product Name (e.g. Snack Plan C):');
+      if (!name) return;
+      const tier = (prompt('Tier (snack / meal / feast):', 'snack') || 'snack').toLowerCase();
+      const price = Number(prompt('Price (₹):', '999') || 999);
+      const daily = Number(prompt('Daily Income (₹):', '500') || 500);
+      const days = Math.max(1, parseInt(prompt('Duration (days):', '5') || '5', 10));
+      const image = (prompt('Image URL (optional):', '') || '').trim();
+      const id = 'plan_' + Date.now();
+      await dbPut(`plans/${id}`, {
+        id, name, tier, type: tier === 'feast' ? 'vip' : 'normal',
+        price, daily, days, image, updatedAt: new Date().toISOString()
+      });
+      showToast('Product added & synced to website!');
+      await syncAdminFromFirebase();
+    };
+
+    window.deleteAdminPlan = async function(key) {
+      await dbDelete(`plans/${encodeURIComponent(key)}`);
+      showToast('Product deleted!');
+      await syncAdminFromFirebase();
+    };
+
+    // Recharges: Firebase /recharges approve/reject + auto credit balance
+    function renderAdminRecharges() {
+      const tbody = document.getElementById('recharge-tbody');
+      if (!tbody) return;
+      const recs = window.ADMIN_STATE.recharges || {};
+      const entries = Object.entries(recs).filter(([, v]) => v && typeof v === 'object');
+      const pendingCount = entries.filter(([, v]) => String(v.status || '').toLowerCase() === 'pending').length;
+      const badge = document.getElementById('rc-badge');
+      if (badge) badge.textContent = String(pendingCount);
+      if (!entries.length) return;
+      tbody.innerHTML = entries.map(([key, r]) => {
+        const st = r.status || 'Pending';
+        const cls = st === 'Approved' ? 'green' : (st === 'Rejected' ? 'red' : 'orange');
+        const actions = st === 'Pending'
+          ? `<button class="btn-sm btn-approve" onclick="decideRecharge('${key}','Approved')">Approve</button><button class="btn-sm btn-reject" onclick="decideRecharge('${key}','Rejected')">Reject</button>`
+          : `<span style="color:#6b7280;font-size:11.5px;">Done</span>`;
+        return `<tr>
+          <td>${r.orderId || key}</td>
+          <td>${r.phone || r.user || '-'}</td>
+          <td>₹${Number(r.amount || 0).toLocaleString('en-IN')}</td>
+          <td>${r.utr || 'WatchPay'}</td>
+          <td><span class="pill ${cls}">${st}</span></td>
+          <td>${actions}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    window.decideRecharge = async function(key, status) {
+      const rec = window.ADMIN_STATE.recharges?.[key];
+      if (!rec) return;
+      if (status === 'Approved' && rec.status !== 'Approved') {
+        const phone = String(rec.phone || rec.user || '').replace(/\D/g, '');
+        const amt = Number(rec.amount || 0);
+        if (phone && amt > 0) {
+          const u = window.ADMIN_STATE.users?.[phone] || {};
+          const nextRec = Number(u.rechargeBalance || 0) + amt;
+          const acts = Array.isArray(u.activities) ? u.activities.slice() : [];
+          acts.unshift({ title: `Recharge Approved (${key})`, amount: amt, type: 'recharge', date: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true }) });
+          await dbPatch(`users/${encodeURIComponent(phone)}`, { rechargeBalance: nextRec, activities: acts });
+        }
+      }
+      await dbPatch(`recharges/${encodeURIComponent(key)}`, { status });
+      showToast(`Recharge ${status}!`);
+      await syncAdminFromFirebase();
+    };
+
+    // Withdrawals: Firebase /withdrawals approve/reject + refund on reject
+    function renderAdminWithdrawals() {
+      const tbody = document.querySelector('#page-withdraws tbody');
+      if (!tbody) return;
+      const wds = window.ADMIN_STATE.withdrawals || {};
+      const entries = Object.entries(wds).filter(([, v]) => v && typeof v === 'object');
+      const pendingCount = entries.filter(([, v]) => String(v.status || '').toLowerCase() === 'pending').length;
+      const badge = document.getElementById('wd-badge');
+      if (badge) badge.textContent = String(pendingCount);
+      if (!entries.length) return;
+      tbody.innerHTML = entries.map(([key, w]) => {
+        const st = w.status || 'Pending';
+        const cls = st === 'Approved' ? 'green' : (st === 'Rejected' ? 'red' : 'orange');
+        return `<tr>
+          <td>${w.withdrawId || key}</td>
+          <td>${w.phone || w.user || '-'}</td>
+          <td>${w.bank || w.method || '-'}</td>
+          <td>₹${Number(w.amount || 0).toLocaleString('en-IN')}</td>
+          <td><span class="pill ${cls}">${st}</span> ${st === 'Pending' ? `<button class="btn-sm btn-approve" onclick="decideWithdraw('${key}','Approved')">Approve</button><button class="btn-sm btn-reject" onclick="decideWithdraw('${key}','Rejected')">Reject</button>` : ''}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    window.decideWithdraw = async function(key, status) {
+      const w = window.ADMIN_STATE.withdrawals?.[key];
+      if (!w) return;
+      if (status === 'Rejected' && w.status !== 'Rejected') {
+        const phone = String(w.phone || w.user || '').replace(/\D/g, '');
+        const amt = Number(w.amount || 0);
+        if (phone && amt > 0) {
+          const u = window.ADMIN_STATE.users?.[phone] || {};
+          const nextBal = Number(u.balance || 0) + amt;
+          await dbPatch(`users/${encodeURIComponent(phone)}`, { balance: nextBal });
+        }
+      }
+      await dbPatch(`withdrawals/${encodeURIComponent(key)}`, { status });
+      showToast(`Withdrawal ${status}!`);
+      await syncAdminFromFirebase();
+    };
+
+    // Redeem Codes: Firebase /redeemCodes
+    window.createRedeem = async function() {
+      const code = document.getElementById('rc-code').value.trim().toUpperCase();
+      const amt = Number(document.getElementById('rc-amt').value || 0);
+      const limit = Math.max(1, parseInt(document.getElementById('rc-limit').value || '50', 10));
+      if (!code || amt <= 0) return showToast('Enter valid code & bonus');
+      await dbPut(`redeemCodes/${encodeURIComponent(code)}`, { code, bonus: amt, limit, used: 0, active: true });
+      showToast(`Code ${code} synced to Firebase!`);
+      await syncAdminFromFirebase();
+    };
+
+    // Branding & FlipWin -> Firebase settings
+    const _origSaveBranding = window.saveBrandingSettings;
+    window.saveBrandingSettings = async function() {
+      if (typeof _origSaveBranding === 'function') _origSaveBranding();
+      const cfg = {
+        siteName: document.getElementById('br-site-name').value.trim() || 'Subway',
+        logoUrl: document.getElementById('br-logo-url').value.trim(),
+        authPosterUrl: document.getElementById('br-auth-poster-url').value.trim(),
+        slide1Url: document.getElementById('br-slide1-url').value.trim(),
+        slide2Url: document.getElementById('br-slide2-url').value.trim(),
+        updatedAt: new Date().toISOString()
+      };
+      await dbPut('settings/branding', cfg);
+      showToast('Logo & Posters live in Firebase!');
+    };
+
+    const _origSaveFlip = window.saveFlipWinSettings;
+    window.saveFlipWinSettings = async function() {
+      if (typeof _origSaveFlip === 'function') _origSaveFlip();
+      const cfg = {
+        enabled: document.getElementById('fw-enabled').checked,
+        dailyFreeFlips: parseInt(document.getElementById('fw-daily').value || '2', 10),
+        depositBonusFlips: parseInt(document.getElementById('fw-dep-bonus').value || '1', 10),
+        planBonusFlips: parseInt(document.getElementById('fw-plan-bonus').value || '1', 10),
+        totalPaid: parseInt(document.getElementById('fw-total-paid').value || '0', 10),
+        prizes: document.getElementById('fw-prizes').value.split(',').map(s => s.trim()).filter(Boolean),
+        updatedAt: new Date().toISOString()
+      };
+      await dbPut('settings/flipConfig', cfg);
+      showToast('Flip & Win config live in Firebase!');
+    };
+
+    async function syncAdminFromFirebase() {
+      const [users, plans, recharges, withdrawals, redeems, branding, flipCfg] = await Promise.all([
+        dbGet('users'), dbGet('plans'), dbGet('recharges'), dbGet('withdrawals'),
+        dbGet('redeemCodes'), dbGet('settings/branding'), dbGet('settings/flipConfig')
+      ]);
+      if (users && typeof users === 'object') window.ADMIN_STATE.users = users;
+      if (plans && typeof plans === 'object') window.ADMIN_STATE.plans = plans;
+      if (recharges && typeof recharges === 'object') window.ADMIN_STATE.recharges = recharges;
+      if (withdrawals && typeof withdrawals === 'object') window.ADMIN_STATE.withdrawals = withdrawals;
+      if (redeems && typeof redeems === 'object') window.ADMIN_STATE.redeems = redeems;
+
+      // Update Dashboard KPIs
+      const uArr = Object.values(window.ADMIN_STATE.users || {});
+      const rArr = Object.values(window.ADMIN_STATE.recharges || {});
+      const wArr = Object.values(window.ADMIN_STATE.withdrawals || {});
+      const totalWallet = uArr.reduce((s, u) => s + Number(u?.rechargeBalance || 0) + Number(u?.balance || 0), 0);
+      const totalRec = rArr.filter(r => r?.status === 'Approved').reduce((s, r) => s + Number(r?.amount || 0), 0);
+      const totalWit = wArr.filter(w => w?.status === 'Approved').reduce((s, w) => s + Number(w?.amount || 0), 0);
+
+      const kpiVals = document.querySelectorAll('#page-dashboard .kpi-val');
+      if (kpiVals[0]) kpiVals[0].textContent = String(uArr.length);
+      if (kpiVals[1]) kpiVals[1].textContent = '₹' + totalWallet.toLocaleString('en-IN');
+      if (kpiVals[2]) kpiVals[2].textContent = '₹' + totalRec.toLocaleString('en-IN');
+      if (kpiVals[3]) kpiVals[3].textContent = '₹' + totalWit.toLocaleString('en-IN');
+
+      if (branding && typeof branding === 'object') {
+        if (branding.siteName) document.getElementById('br-site-name').value = branding.siteName;
+        if (branding.logoUrl) document.getElementById('br-logo-url').value = branding.logoUrl;
+        if (branding.authPosterUrl) document.getElementById('br-auth-poster-url').value = branding.authPosterUrl;
+        if (branding.slide1Url) document.getElementById('br-slide1-url').value = branding.slide1Url;
+        if (branding.slide2Url) document.getElementById('br-slide2-url').value = branding.slide2Url;
+        previewBranding();
+      }
+      if (flipCfg && typeof flipCfg === 'object') {
+        document.getElementById('fw-enabled').checked = flipCfg.enabled !== false;
+        document.getElementById('fw-daily').value = flipCfg.dailyFreeFlips ?? 2;
+        document.getElementById('fw-dep-bonus').value = flipCfg.depositBonusFlips ?? 1;
+        document.getElementById('fw-plan-bonus').value = flipCfg.planBonusFlips ?? 1;
+        document.getElementById('fw-total-paid').value = flipCfg.totalPaid ?? 27;
+        if (Array.isArray(flipCfg.prizes)) document.getElementById('fw-prizes').value = flipCfg.prizes.join(', ');
+        document.getElementById('dash-flip-paid').textContent = '₹' + Number(flipCfg.totalPaid || 0).toLocaleString('en-IN');
+      }
+
+      renderMembers();
+      renderAdminProducts();
+      renderAdminRecharges();
+      renderAdminWithdrawals();
+      const rcBody = document.getElementById('redeem-tbody');
+      const rCodes = Object.values(window.ADMIN_STATE.redeems || {});
+      if (rcBody && rCodes.length) {
+        rcBody.innerHTML = rCodes.map(c => `<tr><td>${c.code}</td><td>₹${Number(c.bonus || 0)}</td><td>${c.used || 0} / ${c.limit || 50}</td><td><span class="pill ${c.active !== false ? 'green' : 'red'}">${c.active !== false ? 'Active' : 'Inactive'}</span></td></tr>`).join('');
+      }
+    }
+
+    // Wire topbar refresh button
+    const refreshBtn = document.querySelector('.topbar-right .btn-outline');
+    if (refreshBtn) refreshBtn.onclick = () => { syncAdminFromFirebase(); showToast('Synced with Firebase!'); };
+
+    syncAdminFromFirebase();
+    setInterval(syncAdminFromFirebase, 7000);
+
   </script>
 </body>
 </html>
