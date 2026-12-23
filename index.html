@@ -1,0 +1,2929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Subway — Smart Rewards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --green: #008a0e;
+      --green-dark: #005c09;
+      --green-light: #e8f5e9;
+      --green-glow: rgba(0, 138, 14, 0.16);
+      --cream: #f8f5ec;
+      --cream-dark: #efe9dc;
+      --text: #111812;
+      --muted: #647065;
+      --white: #ffffff;
+      --yellow: #f2b705;
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --shadow-card: 0 8px 24px rgba(17, 24, 18, 0.06), 0 2px 0 #ebe5d8;
+      --shadow-btn: 0 5px 0 #005508, 0 10px 20px rgba(0, 138, 14, 0.24);
+      --shadow-dark: 0 5px 0 #031507, 0 10px 20px rgba(6, 36, 12, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f5f5f2;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100vh;
+      background: #fbfbf9;
+      position: relative;
+      overflow-x: hidden;
+      padding-bottom: 105px;
+    }
+
+    /* Splash Loader */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      transition: opacity 0.35s ease;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 4px solid #e6ece7;
+      border-top-color: var(--green);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Screens */
+    .screen {
+      display: none;
+      animation: fadeIn 0.22s ease;
+    }
+    .screen.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Common Header */
+    .sub-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .sub-header .spacer { flex: 1; }
+    .back-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: none;
+      background: #ffffff;
+      box-shadow: var(--shadow-card);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .sub-title { font-size: 22px; font-weight: 800; line-height: 1.15; }
+    .sub-desc { font-size: 12.5px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+    .support-chip {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: none;
+      background: var(--green-light);
+      color: var(--green);
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    /* ================= AUTH SCREEN ================= */
+    #screen-auth {
+      background: #ffffff;
+      min-height: 100vh;
+      padding-bottom: 32px;
+    }
+    .auth-hero {
+      position: relative;
+      width: 100%;
+      height: 225px;
+      background: linear-gradient(135deg, #164f1c, #0a2d0e);
+      overflow: hidden;
+    }
+    .auth-hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.92;
+    }
+    .auth-hero-top {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 6px 14px 6px 8px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    }
+    .brand-badge {
+      background: #fff;
+      color: var(--green);
+      font-weight: 800;
+      font-size: 10px;
+      letter-spacing: -0.4px;
+      padding: 4px 6px;
+      border-radius: 8px;
+      box-shadow: inset 0 0 0 1px #e5ebe6;
+    }
+    .brand-badge span { color: var(--yellow); }
+    .help-pill {
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--text);
+      border: none;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    .auth-toggle-wrap {
+      margin: -26px 18px 20px;
+      background: #ffffff;
+      border-radius: 999px;
+      padding: 5px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.08);
+      position: relative;
+      z-index: 5;
+    }
+    .auth-toggle-btn {
+      border: none;
+      background: transparent;
+      padding: 13px 10px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+    .auth-toggle-btn.active {
+      background: linear-gradient(180deg, #0fa51a 0%, #007d0c 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 138, 14, 0.35);
+    }
+
+    .auth-body { padding: 0 18px; }
+    .auth-title { font-size: 27px; font-weight: 800; letter-spacing: -0.5px; margin-bottom: 6px; }
+    .auth-sub { font-size: 13.5px; color: var(--muted); line-height: 1.45; margin-bottom: 18px; }
+
+    /* GLOWING INPUT BOX */
+    .field-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #f5f8f5;
+      border: 2px solid transparent;
+      border-radius: 18px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .field-box:focus-within {
+      background: #ffffff;
+      border-color: var(--green);
+      box-shadow: 0 0 0 4px var(--green-glow), 0 8px 20px rgba(0, 138, 14, 0.12);
+    }
+    .field-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: #e9f3ea;
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+    .field-box:focus-within .field-icon {
+      background: var(--green);
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(0, 138, 14, 0.28);
+    }
+    .field-content { flex: 1; min-width: 0; }
+    .field-label {
+      display: none;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: var(--green);
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .field-box:focus-within .field-label,
+    .field-box.has-value .field-label { display: block; }
+    .field-row { display: flex; align-items: center; gap: 6px; }
+    .phone-prefix {
+      display: none;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .field-box:focus-within .phone-prefix,
+    .field-box.has-value .phone-prefix { display: inline; }
+    .field-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      outline: none;
+      padding: 4px 0;
+    }
+    .field-input::placeholder { color: #778378; font-weight: 500; }
+    .field-action {
+      border: none;
+      background: #e9f3ea;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .optional-pill {
+      background: #f5efe0;
+      color: #8c6a1f;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .verified-check {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--green);
+      color: #fff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .invite-note {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--green);
+      margin: -4px 0 14px 6px;
+    }
+
+    .btn-3d {
+      width: 100%;
+      border: none;
+      background: linear-gradient(180deg, #0fa51a 0%, #00820d 100%);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 15px 18px;
+      border-radius: 16px;
+      box-shadow: var(--shadow-btn);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #005508, 0 4px 10px rgba(0, 138, 14, 0.22);
+    }
+    .btn-3d.dark {
+      background: linear-gradient(180deg, #0b3a17 0%, #041d0a 100%);
+      box-shadow: var(--shadow-dark);
+    }
+    .btn-3d.disabled {
+      background: #dcefe0;
+      color: #6b9a72;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    .auth-footer { text-align: center; font-size: 13px; color: var(--muted); margin-top: 16px; }
+    .auth-footer a { color: var(--green); font-weight: 800; text-decoration: none; cursor: pointer; }
+    .auth-trust { display: flex; justify-content: center; gap: 18px; margin-top: 14px; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+    /* ================= COMMON CARDS & LAYOUT ================= */
+    .pad { padding: 16px; }
+    .card {
+      background: #ffffff;
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 16px;
+    }
+    .hero-green-card {
+      background: linear-gradient(135deg, #08a015 0%, #005808 100%);
+      border-radius: 22px;
+      padding: 20px;
+      color: #ffffff;
+      box-shadow: var(--shadow-btn);
+      margin-bottom: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .cream-btn {
+      background: var(--cream);
+      border: none;
+      border-radius: 14px;
+      padding: 13px 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      box-shadow: 0 3px 0 #e6dfd1;
+      cursor: pointer;
+    }
+
+    /* ================= HOME SCREEN ================= */
+    .top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .user-greet { display: flex; align-items: center; gap: 12px; }
+    .logo-tile {
+      width: 48px; height: 48px; border-radius: 14px; background: #ffffff;
+      box-shadow: var(--shadow-card); display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 9px; color: var(--green);
+    }
+    .logo-tile span { color: var(--yellow); }
+    .greet-sub { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+    .greet-name { font-size: 19px; font-weight: 800; }
+    .icon-pill-group { display: flex; background: #ffffff; border-radius: 999px; padding: 4px; box-shadow: var(--shadow-card); gap: 2px; }
+    .icon-btn { width: 38px; height: 38px; border-radius: 50%; border: none; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer; position: relative; font-size: 18px; }
+    .notif-dot { position: absolute; top: 9px; right: 10px; width: 7px; height: 7px; border-radius: 50%; background: var(--green); border: 1.5px solid #fff; }
+
+    .carousel-card { position: relative; border-radius: var(--radius-lg); overflow: hidden; height: 185px; background: #1d4d20; box-shadow: var(--shadow-card); margin-bottom: 16px; }
+    .carousel-track { display: flex; height: 100%; transition: transform 0.45s ease; }
+    .carousel-slide { min-width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; padding: 20px; color: #fff; }
+    .slide-1 { background: linear-gradient(125deg, #5d3a1a, #8d5824); }
+    .slide-2 { background: linear-gradient(125deg, #f8d208, #f2b705); color: #111; }
+    .slide-dots { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; background: rgba(0,0,0,0.25); padding: 5px 10px; border-radius: 999px; }
+    .slide-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.5); }
+    .slide-dot.active { width: 18px; border-radius: 999px; background: #fff; }
+
+    .payout-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .payout-title { font-size: 14px; font-weight: 600; color: var(--muted); }
+    .payout-amt { font-size: 26px; font-weight: 800; color: var(--green); }
+    .progress-bg { height: 10px; border-radius: 999px; background: #ecf3ed; overflow: hidden; margin-bottom: 8px; }
+    .progress-fill { width: 14%; height: 100%; background: var(--green); border-radius: 999px; }
+    .payout-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 12px; }
+    .payout-foot { background: var(--green-light); border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--green-dark); }
+
+    .big-green-tile {
+      background: linear-gradient(145deg, #0fa51a, #007d0c);
+      color: #ffffff; border: none; border-radius: 20px; padding: 18px 16px;
+      text-align: left; box-shadow: var(--shadow-btn); cursor: pointer;
+    }
+    .tile-icon {
+      width: 36px; height: 36px; border-radius: 12px; background: rgba(255,255,255,0.2);
+      display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 18px;
+    }
+    .big-green-tile span { font-size: 17px; font-weight: 800; }
+
+    .install-banner { background: var(--cream); border-radius: 18px; padding: 14px; display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+    .install-banner.yellow { background: linear-gradient(90deg, #ffe36e, #f8d208); }
+    .install-info { flex: 1; }
+    .install-info h4 { font-size: 13.5px; font-weight: 800; }
+    .install-info p { font-size: 11.5px; color: #3a3a30; }
+    .install-btn { background: #0b2e13; color: #fff; border: none; padding: 9px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+
+    .lb-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .lb-timer { background: var(--green-light); color: var(--green); font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+    .lb-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0f2ef; }
+    .lb-row:last-child { border-bottom: none; }
+    .lb-rank { width: 24px; height: 24px; border-radius: 7px; background: var(--green-light); color: var(--green); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .lb-name { flex: 1; font-size: 14px; font-weight: 700; }
+    .lb-col { text-align: right; min-width: 72px; }
+    .lb-val { font-size: 13px; font-weight: 800; }
+    .lb-val.green { color: var(--green); }
+    .lb-lbl { font-size: 10px; color: var(--muted); }
+
+    /* ================= PLANS SCREEN ================= */
+    .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: var(--green); text-transform: uppercase; }
+    .page-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+    .page-title { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+    .tier-tabs { background: var(--cream); border-radius: 18px; padding: 5px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 14px; }
+    .tier-tab { border: none; background: transparent; border-radius: 14px; padding: 10px 6px; cursor: pointer; color: var(--text); text-align: center; }
+    .tier-tab strong { display: block; font-size: 14px; font-weight: 800; }
+    .tier-tab span { font-size: 11px; color: var(--muted); }
+    .tier-tab.active { background: linear-gradient(180deg, #0fa51a, #007d0c); color: #fff; box-shadow: 0 4px 12px rgba(0,138,14,0.3); }
+    .tier-tab.active span { color: rgba(255,255,255,0.85); }
+    .search-row { display: flex; gap: 10px; margin-bottom: 12px; }
+    .search-box { flex: 1; background: var(--cream); border-radius: 14px; padding: 11px 14px; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+    .search-box input { border: none; background: transparent; width: 100%; font-family: inherit; outline: none; font-size: 14px; }
+    .sort-btn { width: 44px; border: none; border-radius: 14px; background: var(--cream); font-size: 16px; cursor: pointer; }
+    .plan-card { background: #ffffff; border-radius: var(--radius-lg); padding: 12px; display: flex; gap: 12px; box-shadow: var(--shadow-card); margin-bottom: 14px; }
+    .plan-thumb { width: 128px; min-height: 156px; border-radius: 16px; background: linear-gradient(160deg, #0b4d18, #06280c); color: #fff; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; flex-shrink: 0; }
+    .plan-thumb-title { font-size: 18px; font-weight: 900; color: #f8d208; letter-spacing: -0.4px; }
+    .plan-info { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .plan-top { display: flex; justify-content: space-between; align-items: center; }
+    .plan-name { font-size: 16px; font-weight: 800; }
+    .plan-days { font-size: 12px; font-weight: 700; color: var(--green); }
+    .plan-price { font-size: 24px; font-weight: 800; margin: 4px 0 8px; }
+    .plan-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .stat-pill { background: var(--cream); border-radius: 10px; padding: 7px 9px; }
+    .stat-pill small { display: block; font-size: 9.5px; font-weight: 700; color: var(--muted); }
+    .stat-pill strong { font-size: 13px; font-weight: 800; }
+    .stat-pill strong.green { color: var(--green); }
+
+    /* ================= ACCOUNT SCREEN ================= */
+    .acc-profile { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+    .acc-avatar {
+      width: 68px; height: 68px; border-radius: 20px;
+      background: linear-gradient(145deg, #0fa51a, #005c09);
+      color: #fff; font-size: 30px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; box-shadow: var(--shadow-btn); flex-shrink: 0;
+    }
+    .acc-verified {
+      position: absolute; bottom: -5px; right: -5px;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--yellow); color: #111; font-size: 12px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      border: 2.5px solid #fff;
+    }
+    .acc-chips { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+    .chip-cream { background: var(--cream); color: var(--text); font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px; }
+    .chip-gold { background: #ffe999; color: #5e4400; font-size: 11.5px; font-weight: 800; padding: 5px 10px; border-radius: 999px; }
+
+    .balance-body { display: flex; align-items: center; gap: 18px; margin: 14px 0; }
+    .donut-ring {
+      width: 112px; height: 112px; border-radius: 50%;
+      background: #e6f4e8;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .donut-inner {
+      width: 82px; height: 82px; border-radius: 50%; background: #ffffff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .donut-inner small { font-size: 9px; font-weight: 800; color: var(--muted); letter-spacing: 0.6px; }
+    .donut-inner strong { font-size: 18px; font-weight: 800; }
+    .bal-rows { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+    .bal-row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: #485249; }
+    .bal-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .bal-row strong { margin-left: auto; color: var(--text); font-weight: 800; }
+    .member-strip { background: var(--cream); border-radius: 12px; padding: 9px 12px; font-size: 11.5px; font-weight: 600; color: #4d574e; text-align: center; margin-bottom: 14px; }
+
+    .section-label { font-size: 11.5px; font-weight: 800; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; margin: 18px 0 10px 4px; }
+    .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .menu-tile {
+      background: #ffffff; border: none; border-radius: 20px; padding: 14px;
+      text-align: left; box-shadow: var(--shadow-card); cursor: pointer;
+    }
+    .menu-icon {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(145deg, #0fa51a, #007d0c);
+      color: #fff; font-size: 18px; display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px; box-shadow: 0 4px 10px rgba(0,138,14,0.22);
+    }
+    .menu-tile strong { display: block; font-size: 14.5px; font-weight: 800; color: var(--text); margin-bottom: 2px; }
+    .menu-tile span { font-size: 11.5px; color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* ================= DEPOSIT & WITHDRAW SCREENS ================= */
+    .amount-input-wrap {
+      background: var(--cream);
+      border-radius: 18px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
+    .amount-input-wrap:focus-within {
+      background: #ffffff;
+      border-color: var(--green);
+      box-shadow: 0 0 0 4px var(--green-glow);
+    }
+    .amount-rupee { font-size: 28px; font-weight: 800; color: var(--green); }
+    .amount-input {
+      width: 100%; border: none; background: transparent;
+      font-family: inherit; font-size: 32px; font-weight: 800;
+      color: var(--text); outline: none;
+    }
+    .amount-input::placeholder { color: #8c968d; }
+    .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .preset-btn {
+      background: #ffffff; border: 1.5px solid #e7e2d5;
+      border-radius: 12px; padding: 10px 6px;
+      font-family: inherit; font-size: 13.5px; font-weight: 800;
+      color: var(--text); cursor: pointer;
+      box-shadow: 0 2px 0 #ebe5d8;
+    }
+    .preset-btn.active {
+      background: var(--green-light);
+      border-color: var(--green);
+      color: var(--green-dark);
+    }
+
+    .pay-method {
+      border: 2px solid #e9e6dd; border-radius: 16px; padding: 14px;
+      display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+      cursor: pointer; background: #fff;
+    }
+    .pay-method.selected {
+      border-color: var(--green);
+      background: #f3fbf4;
+    }
+    .pm-icon {
+      width: 40px; height: 40px; border-radius: 12px; background: #fff;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: center;
+      font-size: 18px; color: var(--green); flex-shrink: 0;
+    }
+    .pm-info { flex: 1; }
+    .pm-title { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; }
+    .pm-badge { font-size: 9.5px; font-weight: 800; padding: 3px 7px; border-radius: 999px; background: var(--green); color: #fff; }
+    .pm-badge.backup { background: var(--cream); color: var(--muted); }
+    .pm-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+    .pm-radio {
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid #d2d8d3;
+      display: flex; align-items: center; justify-content: center; font-size: 13px; color: transparent;
+    }
+    .pay-method.selected .pm-radio {
+      background: var(--green); border-color: var(--green); color: #fff;
+    }
+
+    .trust-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .trust-item { background: var(--cream); border-radius: 14px; padding: 10px 6px; text-align: center; }
+    .trust-icon { width: 32px; height: 32px; border-radius: 10px; background: #fff; color: var(--green); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; margin-bottom: 5px; }
+    .trust-item span { display: block; font-size: 10px; font-weight: 700; color: var(--text); }
+
+    .help-card {
+      background: #ffffff; border-radius: 18px; padding: 14px;
+      display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow-card);
+      margin-bottom: 16px; cursor: pointer;
+    }
+
+    .paid-toggle { background: var(--cream); border-radius: 14px; padding: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 14px; }
+    .paid-tab { border: none; background: transparent; border-radius: 11px; padding: 11px 8px; font-family: inherit; font-size: 13.5px; font-weight: 800; color: var(--text); cursor: pointer; }
+    .paid-tab.active { background: linear-gradient(180deg, #0fa51a, #007d0c); color: #fff; box-shadow: 0 3px 10px rgba(0,138,14,0.28); }
+    .add-bank-box {
+      background: var(--green-light); border: 1.5px dashed #82c98a; border-radius: 18px;
+      padding: 24px 16px; text-align: center; cursor: pointer; margin-bottom: 16px;
+    }
+    .add-plus { width: 44px; height: 44px; border-radius: 14px; background: var(--green); color: #fff; font-size: 26px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+
+    /* ================= HISTORY & WITHDRAWALS SCREENS ================= */
+    .month-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 14px; }
+    .month-stat { background: rgba(255,255,255,0.14); border-radius: 14px; padding: 12px; display: flex; align-items: center; gap: 10px; }
+    .ms-icon { width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,0.92); color: var(--green); display: flex; align-items: center; justify-content: center; font-weight: 800; }
+    .filter-pills {
+      display: flex; gap: 6px; overflow-x: auto; padding: 5px;
+      background: var(--cream); border-radius: 999px; margin-bottom: 16px; scrollbar-width: none;
+    }
+    .filter-pills::-webkit-scrollbar { display: none; }
+    .filter-pill {
+      border: none; background: transparent; padding: 9px 16px; border-radius: 999px;
+      font-family: inherit; font-size: 13px; font-weight: 800; color: var(--text);
+      white-space: nowrap; cursor: pointer;
+    }
+    .filter-pill.active { background: var(--green); color: #fff; box-shadow: 0 3px 10px rgba(0,138,14,0.28); }
+
+    .wd-stats { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .wd-stat-card { background: var(--cream); border-radius: 16px; padding: 14px 12px; }
+    .wd-stat-card.green { background: linear-gradient(145deg, #0fa51a, #007d0c); color: #fff; box-shadow: var(--shadow-btn); }
+    .wd-stat-card small { display: block; font-size: 11px; font-weight: 700; opacity: 0.85; margin-bottom: 4px; }
+    .wd-stat-card strong { font-size: 20px; font-weight: 800; }
+
+    .empty-card { background: #fff; border-radius: 22px; padding: 40px 20px; text-align: center; box-shadow: var(--shadow-card); }
+    .empty-icon { width: 58px; height: 58px; border-radius: 18px; background: var(--green-light); color: var(--green); display: inline-flex; align-items: center; justify-content: center; font-size: 26px; margin-bottom: 12px; }
+
+    /* ================= INVITE & MY PLANS ================= */
+    .invite-hero-card { background: linear-gradient(145deg, #09a116, #00660a); border-radius: 22px; padding: 20px; color: #fff; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow-btn); margin: 14px 0; }
+    .inv-code { font-size: 28px; font-weight: 800; letter-spacing: 1px; margin: 4px 0; }
+    .inv-badge { width: 74px; height: 74px; border-radius: 50%; background: radial-gradient(circle, #ffe169, #e6a800); color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-weight: 800; box-shadow: 0 6px 14px rgba(0,0,0,0.2); flex-shrink: 0; }
+    .inv-badge strong { font-size: 20px; line-height: 1; }
+    .inv-badge span { font-size: 8.5px; }
+    .step-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; margin-top: 12px; }
+    .step-icon { width: 48px; height: 48px; border-radius: 14px; background: linear-gradient(145deg, #0fa51a, #007d0c); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 20px; margin-bottom: 8px; position: relative; }
+    .step-num { position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--yellow); color: #111; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+
+    /* ================= MODAL & NAV ================= */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.45); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 200; padding: 18px; }
+    .modal-backdrop.open { display: flex; }
+    .notice-modal { width: 100%; max-width: 380px; background: #fff; border-radius: 26px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.28); }
+    .notice-head { background: linear-gradient(135deg, #0a9f17, #005c09); color: #fff; padding: 22px 20px; position: relative; }
+    .notice-icon { width: 52px; height: 52px; border-radius: 16px; background: #fff; color: var(--green); display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 14px; }
+    .notice-close { position: absolute; top: 16px; right: 16px; width: 32px; height: 32px; border-radius: 50%; border: none; background: rgba(255,255,255,0.22); color: #fff; font-size: 16px; cursor: pointer; }
+    .notice-body { padding: 18px; }
+    .notice-item { background: var(--cream); border-radius: 14px; padding: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 14px; font-weight: 700; }
+    .ni-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--green); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+    .bottom-nav-wrap {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      width: calc(100% - 24px); max-width: 416px; display: none;
+      align-items: center; gap: 10px; z-index: 100;
+    }
+    .bottom-nav-wrap.show { display: flex; }
+    .bottom-nav {
+      flex: 1; background: rgba(255,255,255,0.96); backdrop-filter: blur(10px);
+      border-radius: 26px; padding: 6px; display: grid; grid-template-columns: repeat(4, 1fr);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.14);
+    }
+    .nav-btn { border: none; background: transparent; border-radius: 20px; padding: 8px 4px; font-family: inherit; font-size: 11px; font-weight: 700; color: #465047; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; }
+    .nav-btn.active { background: var(--green-light); color: var(--green-dark); }
+    .flip-fab {
+      width: 62px; height: 62px; border-radius: 20px; border: none;
+      background: linear-gradient(145deg, #0fa51a, #007d0c); color: #fff;
+      font-family: inherit; font-size: 11px; font-weight: 800; box-shadow: var(--shadow-btn);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      cursor: pointer; flex-shrink: 0;
+    }
+
+    .toast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      background: #111812; color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; z-index: 500; display: none;
+    }
+
+    /* ================= ACCOUNT EXTRA ROWS ================= */
+    .acc-list-card {
+      background: #ffffff;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+      margin-bottom: 14px;
+    }
+    .acc-list-row {
+      width: 100%;
+      border: none;
+      background: transparent;
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+      border-bottom: 1px solid #f0f2ef;
+      font-family: inherit;
+    }
+    .acc-list-row:last-child { border-bottom: none; }
+    .alr-icon {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: var(--green-light); color: var(--green);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .alr-text { flex: 1; }
+    .alr-text strong { display: block; font-size: 14.5px; font-weight: 800; color: var(--text); }
+    .alr-text span { font-size: 12px; color: var(--muted); }
+    .signout-btn {
+      width: 100%; border: none; border-radius: 18px;
+      background: var(--cream); color: var(--text);
+      font-family: inherit; font-size: 15px; font-weight: 800;
+      padding: 15px; display: flex; align-items: center; justify-content: center; gap: 8px;
+      box-shadow: 0 3px 0 #e6dfd1; cursor: pointer; margin-top: 6px;
+    }
+
+    /* ================= BANK & UPI SETTINGS SCREEN ================= */
+    .dashed-add-card {
+      background: var(--green-light);
+      border: 1.5px dashed #82c98a;
+      border-radius: 20px;
+      padding: 24px 16px;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    .settings-note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin: 0 4px 18px;
+    }
+    .verified-dot {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: var(--green); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 800; flex-shrink: 0;
+    }
+
+    /* ================= BANK BOTTOM SHEET MODAL ================= */
+    .sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      backdrop-filter: blur(4px); display: none; align-items: flex-end;
+      justify-content: center; z-index: 260;
+    }
+    .sheet-backdrop.open { display: flex; }
+    .bank-sheet {
+      width: 100%; max-width: 440px; background: #fbfbf9;
+      border-radius: 28px 28px 0 0; padding: 18px 18px 24px;
+      box-shadow: 0 -10px 40px rgba(0,0,0,0.22);
+      animation: slideUp 0.25s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .sheet-close {
+      width: 34px; height: 34px; border-radius: 50%; border: none;
+      background: var(--cream); font-size: 16px; font-weight: 800; cursor: pointer;
+    }
+    .bank-card-preview {
+      background: linear-gradient(135deg, #007d0c 0%, #003806 100%);
+      border-radius: 20px; padding: 18px; color: #fff;
+      box-shadow: 0 10px 24px rgba(0, 90, 10, 0.28);
+      margin-bottom: 16px; position: relative; overflow: hidden;
+    }
+    .bc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .bc-chip {
+      width: 34px; height: 24px; border-radius: 6px;
+      background: linear-gradient(135deg, #ffe27a, #c89412);
+      margin-bottom: 14px;
+    }
+    .bc-number { font-size: 19px; font-weight: 800; letter-spacing: 2px; margin-bottom: 14px; font-family: monospace; }
+    .bc-bottom { display: flex; justify-content: space-between; align-items: flex-end; }
+    .bc-label { font-size: 9px; opacity: 0.78; letter-spacing: 0.8px; text-transform: uppercase; }
+    .bc-val { font-size: 13.5px; font-weight: 800; margin-top: 2px; }
+    .sheet-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* ================= FLIP & WIN SCREEN ================= */
+    .flip-top-row {
+      display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; margin: 14px 0 16px;
+    }
+    .flip-count-card {
+      background: #ffffff; border-radius: 20px; padding: 14px;
+      display: flex; align-items: center; gap: 12px; box-shadow: var(--shadow-card);
+    }
+    .flip-num-badge {
+      width: 48px; height: 48px; border-radius: 14px;
+      background: linear-gradient(145deg, #ffe36e, #f2b705);
+      color: #111; font-size: 24px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 0 #c99600; flex-shrink: 0;
+    }
+    .flip-bal-card {
+      background: linear-gradient(145deg, #0fa51a, #00660a);
+      border-radius: 20px; padding: 14px 16px; color: #fff;
+      display: flex; flex-direction: column; justify-content: center;
+      box-shadow: var(--shadow-btn);
+    }
+    .flip-deck-wrap {
+      background: var(--cream); border-radius: 24px; padding: 14px;
+      margin-bottom: 14px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .flip-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    .flip-card-tile {
+      height: 118px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.28);
+      background: linear-gradient(160deg, #0fa51a, #00660a);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; position: relative;
+      box-shadow: 0 5px 0 #004706, 0 8px 14px rgba(0, 80, 10, 0.18);
+      transition: transform 0.28s ease, background 0.28s ease;
+    }
+    .flip-card-tile:active { transform: scale(0.95); }
+    .flip-card-tile::after {
+      content: ""; position: absolute; inset: 6px;
+      border-radius: 11px; border: 1.5px dashed rgba(255,255,255,0.35);
+      pointer-events: none;
+    }
+    .flip-star {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: radial-gradient(circle, #ffe885, #e6a800);
+      color: #005c09; font-size: 20px; font-weight: 900;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+    .flip-card-tile.revealed {
+      background: linear-gradient(160deg, #fff5c4, #ffe17d);
+      border-color: #f2b705; box-shadow: 0 4px 0 #d9a100;
+      flex-direction: column; gap: 4px; color: #1b241c;
+    }
+    .flip-card-tile.revealed::after { border-color: rgba(180,130,0,0.25); }
+    .flip-card-tile.revealed.picked {
+      box-shadow: 0 0 0 3px var(--green), 0 6px 18px rgba(0,138,14,0.25);
+    }
+    .flip-card-tile.revealed.miss {
+      background: #ffffff; border-color: #e2e6e2; box-shadow: 0 4px 0 #d5dad5;
+    }
+    .flip-card-tile.revealed small { font-size: 9px; font-weight: 800; letter-spacing: 0.4px; opacity: 0.72; }
+    .flip-card-tile.revealed strong { font-size: 19px; font-weight: 900; color: var(--green-dark); }
+    .flip-card-tile.revealed.miss strong { font-size: 13px; color: var(--muted); }
+
+    .deck-hidden-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+    .dh-tile {
+      background: linear-gradient(160deg, #fff3bc, #ffde6b);
+      border-radius: 16px; padding: 14px 8px; text-align: center;
+      box-shadow: 0 4px 0 #e0ab00; position: relative;
+    }
+    .dh-tile.miss { background: #fff; box-shadow: 0 4px 0 #e5e8e5; }
+    .dh-tile.jackpot { background: linear-gradient(145deg, #0fa51a, #00660a); color: #fff; box-shadow: 0 4px 0 #004706; }
+    .dh-tile strong { display: block; font-size: 16px; font-weight: 800; margin-top: 4px; }
+    .dh-check {
+      position: absolute; top: -6px; right: -6px; width: 22px; height: 22px;
+      border-radius: 50%; background: var(--green); color: #fff;
+      font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+      border: 2px solid #fff;
+    }
+    .more-flips-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .mf-card {
+      background: #ffffff; border-radius: 18px; padding: 14px;
+      box-shadow: var(--shadow-card);
+    }
+    .mf-icon {
+      width: 34px; height: 34px; border-radius: 10px; background: var(--cream);
+      color: var(--green); display: inline-flex; align-items: center; justify-content: center;
+      font-size: 16px; margin-bottom: 10px;
+    }
+    .mf-card strong { display: block; font-size: 13.5px; font-weight: 800; }
+    .mf-card span { font-size: 11px; color: var(--muted); }
+
+
+    /* ================= INVITE 3D GLOW & ANIMATIONS ================= */
+    .invite-hero-card {
+      position: relative;
+      overflow: hidden;
+    }
+    .invite-hero-card::after {
+      content: "";
+      position: absolute;
+      top: -50%;
+      left: -60%;
+      width: 45%;
+      height: 200%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+      transform: rotate(22deg);
+      animation: heroShine 3.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes heroShine {
+      0% { left: -60%; }
+      60%, 100% { left: 130%; }
+    }
+    .inv-badge {
+      box-shadow: 0 5px 0 #c99600, 0 0 22px rgba(255, 225, 105, 0.72), 0 8px 18px rgba(0,0,0,0.22);
+      border: 2px solid #fff2b2;
+    }
+    .rewards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      text-align: center;
+      margin-top: 14px;
+    }
+    .reward-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .icon-box-3d {
+      width: 56px;
+      height: 56px;
+      border-radius: 17px;
+      background: linear-gradient(145deg, #16b823, #00730b);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      position: relative;
+      box-shadow:
+        0 6px 0 #004706,
+        0 10px 20px rgba(0, 138, 14, 0.34),
+        inset 0 2px 0 rgba(255, 255, 255, 0.38);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .icon-box-3d svg {
+      width: 26px;
+      height: 26px;
+      filter: drop-shadow(0 1px 1px rgba(0,0,0,0.2));
+    }
+    .coin-3d-wrap {
+      width: 56px;
+      height: 56px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      perspective: 400px;
+    }
+    .coin-3d {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 28%, #fff6bd 0%, #ffd54a 45%, #d69800 100%);
+      color: #5a3c00;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 900;
+      border: 3px solid #ffe885;
+      box-shadow:
+        0 0 0 5px rgba(255, 224, 102, 0.25),
+        0 6px 0 #b87f00,
+        0 10px 22px rgba(230, 168, 0, 0.45);
+      animation: coinSpin 3.4s ease-in-out infinite;
+      transform-style: preserve-3d;
+    }
+    @keyframes coinSpin {
+      0% { transform: rotateY(0deg); }
+      45% { transform: rotateY(180deg); }
+      55% { transform: rotateY(180deg); }
+      100% { transform: rotateY(360deg); }
+    }
+    .hiw-flow {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-top: 16px;
+      position: relative;
+    }
+    .hiw-step {
+      flex: 1;
+      text-align: center;
+      position: relative;
+      z-index: 2;
+    }
+    .hiw-step .icon-box-3d {
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      margin-bottom: 10px;
+    }
+    .hiw-step .step-num {
+      top: -6px;
+      right: -6px;
+      width: 21px;
+      height: 21px;
+      font-size: 11px;
+      background: linear-gradient(145deg, #ffe36e, #f2b705);
+      color: #111;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+    .hiw-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .hiw-sub {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+      display: block;
+      padding: 0 2px;
+    }
+    .hiw-arrow {
+      width: 34px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      flex-shrink: 0;
+      margin: 0 -4px;
+    }
+    .flow-dash {
+      width: 6px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--green);
+      animation: dashFlow 1.2s linear infinite;
+    }
+    .flow-dash.d2 { animation-delay: 0.2s; }
+    .flow-head {
+      width: 0;
+      height: 0;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+      border-left: 7px solid var(--green);
+      animation: headPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes dashFlow {
+      0% { opacity: 0.25; transform: translateX(-3px); }
+      50% { opacity: 1; transform: translateX(0); }
+      100% { opacity: 0.25; transform: translateX(3px); }
+    }
+    @keyframes headPulse {
+      0%, 100% { opacity: 0.45; transform: translateX(-2px); }
+      50% { opacity: 1; transform: translateX(2px); }
+    }
+    .invite-info-banner {
+      background: var(--cream);
+      border: 1.5px solid #ebe5d8;
+      border-radius: 16px;
+      padding: 13px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #3d463e;
+      font-weight: 600;
+    }
+    .iib-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--green-light);
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+
+    /* ================= GLOBAL 3D UPGRADE (ALL PAGES, BUTTONS & LOGOS) ================= */
+    .card, .empty-card, .acc-list-card, .mf-card, .flip-count-card, .help-card {
+      box-shadow:
+        0 8px 0 #ebe5d8,
+        0 14px 28px rgba(17, 24, 18, 0.08),
+        inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      border: 1px solid #f0ece2;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .hero-green-card, .invite-hero-card, .flip-bal-card {
+      box-shadow:
+        0 8px 0 #004706,
+        0 16px 30px rgba(0, 120, 14, 0.28),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    /* All Primary / 3D Buttons */
+    .btn-3d {
+      box-shadow:
+        0 6px 0 #004d07,
+        0 12px 24px rgba(0, 138, 14, 0.32),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+      box-shadow:
+        0 2px 0 #004d07,
+        0 4px 12px rgba(0, 138, 14, 0.25),
+        inset 0 2px 0 rgba(255, 255, 255, 0.25);
+    }
+    .btn-3d.dark {
+      box-shadow:
+        0 6px 0 #021205,
+        0 12px 24px rgba(4, 29, 10, 0.32),
+        inset 0 2px 0 rgba(255, 255, 255, 0.2);
+    }
+    .btn-3d.dark:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #021205, 0 4px 12px rgba(4, 29, 10, 0.24);
+    }
+
+    /* Secondary Cream Buttons & Back/Support/Sort Buttons */
+    .cream-btn, .signout-btn, .back-btn, .sort-btn, .preset-btn {
+      box-shadow:
+        0 4px 0 #dfd7c7,
+        0 7px 14px rgba(17, 24, 18, 0.08),
+        inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      border: 1px solid #e9e2d4;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .cream-btn:active, .signout-btn:active, .back-btn:active, .sort-btn:active, .preset-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #dfd7c7, 0 3px 6px rgba(17, 24, 18, 0.08);
+    }
+    .preset-btn.active {
+      box-shadow:
+        0 4px 0 #9bd3a1,
+        0 8px 16px rgba(0, 138, 14, 0.18),
+        inset 0 2px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    /* Install / Help / Action Pills */
+    .install-btn, .help-pill, .brand-pill {
+      box-shadow:
+        0 4px 0 rgba(0, 0, 0, 0.2),
+        0 8px 16px rgba(0, 0, 0, 0.16),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .install-btn:active, .help-pill:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2), 0 4px 8px rgba(0, 0, 0, 0.14);
+    }
+
+    /* All Logos, Icons & Tiles */
+    .logo-tile, .brand-badge {
+      box-shadow:
+        0 5px 0 #dfe5df,
+        0 10px 18px rgba(0, 0, 0, 0.1),
+        inset 0 2px 0 rgba(255, 255, 255, 1);
+      border: 1px solid #e7ece7;
+    }
+    .menu-icon, .ni-icon, .add-plus, .alr-icon, .pm-icon, .trust-icon, .empty-icon, .mf-icon, .field-icon, .support-chip, .notice-icon, .tile-icon {
+      box-shadow:
+        0 4px 0 rgba(0, 77, 7, 0.26),
+        0 8px 14px rgba(0, 120, 14, 0.18),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+    .menu-icon, .ni-icon, .add-plus {
+      background: linear-gradient(145deg, #16b823, #00730b);
+      box-shadow:
+        0 5px 0 #004706,
+        0 9px 18px rgba(0, 138, 14, 0.3),
+        inset 0 2px 0 rgba(255, 255, 255, 0.38);
+    }
+    .field-icon {
+      box-shadow:
+        0 3px 0 #cde0cf,
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
+    }
+    .field-box:focus-within .field-icon {
+      background: linear-gradient(145deg, #16b823, #00730b);
+      box-shadow:
+        0 4px 0 #004706,
+        0 8px 16px rgba(0, 138, 14, 0.32),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    /* Big Home Action Tiles */
+    .big-green-tile {
+      box-shadow:
+        0 7px 0 #004d07,
+        0 14px 24px rgba(0, 138, 14, 0.3),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .big-green-tile:active {
+      transform: translateY(4px);
+      box-shadow: 0 3px 0 #004d07, 0 6px 12px rgba(0, 138, 14, 0.22);
+    }
+
+    /* Menu Grid Tiles (Account) */
+    .menu-tile {
+      box-shadow:
+        0 6px 0 #e6dfd1,
+        0 12px 22px rgba(17, 24, 18, 0.08),
+        inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      border: 1px solid #f0ece2;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .menu-tile:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #e6dfd1, 0 5px 10px rgba(17, 24, 18, 0.08);
+    }
+
+    /* Tabs, Toggles & Filter Pills */
+    .auth-toggle-wrap, .tier-tabs, .paid-toggle, .filter-pills {
+      box-shadow:
+        0 5px 0 #e4ddcf,
+        0 10px 20px rgba(0, 0, 0, 0.07),
+        inset 0 2px 4px rgba(0, 0, 0, 0.04);
+      border: 1px solid #ece6da;
+    }
+    .auth-toggle-btn.active, .tier-tab.active, .paid-tab.active, .filter-pill.active {
+      background: linear-gradient(180deg, #16b823 0%, #007d0c 100%);
+      box-shadow:
+        0 4px 0 #004d07,
+        0 8px 16px rgba(0, 138, 14, 0.34),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    /* Plans Cards & Thumbnails */
+    .plan-card {
+      box-shadow:
+        0 7px 0 #e6dfd1,
+        0 14px 26px rgba(17, 24, 18, 0.08),
+        inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      border: 1px solid #f0ece2;
+    }
+    .plan-thumb {
+      box-shadow:
+        0 5px 0 #031c07,
+        0 10px 18px rgba(0, 60, 10, 0.25),
+        inset 0 2px 0 rgba(255, 255, 255, 0.25);
+    }
+    .stat-pill {
+      box-shadow: 0 3px 0 #e5ded0, inset 0 1.5px 0 rgba(255,255,255,0.9);
+    }
+
+    /* Withdrawals Stat Cards */
+    .wd-stat-card {
+      box-shadow:
+        0 5px 0 #e5ded0,
+        0 8px 16px rgba(17, 24, 18, 0.07),
+        inset 0 2px 0 rgba(255, 255, 255, 0.9);
+    }
+    .wd-stat-card.green {
+      box-shadow:
+        0 6px 0 #004d07,
+        0 12px 22px rgba(0, 138, 14, 0.3),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    /* Leaderboard Ranks & Account Avatar */
+    .lb-rank {
+      box-shadow:
+        0 3px 0 #c9e4cc,
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+    }
+    .acc-avatar {
+      box-shadow:
+        0 7px 0 #004706,
+        0 12px 24px rgba(0, 138, 14, 0.34),
+        inset 0 2px 0 rgba(255, 255, 255, 0.4);
+    }
+    .donut-ring {
+      box-shadow:
+        0 6px 16px rgba(0, 138, 14, 0.14),
+        inset 0 3px 6px rgba(0, 0, 0, 0.08);
+    }
+    .donut-inner {
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08), inset 0 2px 0 rgba(255,255,255,1);
+    }
+
+    /* Carousel & Notice Modal */
+    .carousel-card {
+      box-shadow:
+        0 8px 0 #0c2b10,
+        0 16px 30px rgba(0, 0, 0, 0.18),
+        inset 0 2px 0 rgba(255, 255, 255, 0.25);
+    }
+    .notice-modal, .bank-sheet {
+      box-shadow:
+        0 10px 0 rgba(0, 0, 0, 0.12),
+        0 28px 60px rgba(0, 0, 0, 0.32);
+    }
+
+    /* Bottom Navigation & Flip FAB */
+    .bottom-nav {
+      box-shadow:
+        0 6px 0 #e2dcd0,
+        0 16px 36px rgba(0, 0, 0, 0.18),
+        inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      border: 1px solid #ece7dc;
+    }
+    .nav-btn.active {
+      box-shadow:
+        0 3px 0 #c5e3c8,
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+    }
+    .flip-fab {
+      box-shadow:
+        0 7px 0 #004706,
+        0 14px 26px rgba(0, 138, 14, 0.38),
+        inset 0 2px 0 rgba(255, 255, 255, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+    .flip-fab:active {
+      transform: translateY(4px);
+      box-shadow: 0 3px 0 #004706, 0 6px 12px rgba(0, 138, 14, 0.28);
+    }
+
+    /* Deposit / Withdraw Payment Methods */
+    .pay-method {
+      box-shadow: 0 4px 0 #e7e1d4, inset 0 1.5px 0 rgba(255,255,255,0.9);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .pay-method.selected {
+      box-shadow: 0 5px 0 #8bd192, 0 10px 18px rgba(0, 138, 14, 0.18), inset 0 2px 0 rgba(255,255,255,0.9);
+    }
+    .trust-item {
+      box-shadow: 0 4px 0 #e6dfd1, inset 0 2px 0 rgba(255,255,255,0.9);
+    }
+    .chip-cream, .chip-gold, .optional-pill {
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+    .verified-check, .verified-dot, .dh-check, .step-num {
+      box-shadow: 0 3px 0 #004706, 0 4px 8px rgba(0,0,0,0.18), inset 0 1.5px 0 rgba(255,255,255,0.35);
+    }
+    .dh-check { box-shadow: 0 2px 0 #004706; }
+    .step-num { box-shadow: 0 2px 0 #c99600, 0 3px 6px rgba(0,0,0,0.2); }
+
+
+    /* ================= AUTH COMPACT FIT (FIX BUTTON PUSHED DOWN) ================= */
+    #screen-auth {
+      padding-bottom: 18px;
+    }
+    #screen-auth .auth-hero {
+      height: 168px;
+    }
+    #screen-auth .auth-toggle-wrap {
+      margin: -20px 16px 12px;
+      padding: 4px;
+    }
+    #screen-auth .auth-toggle-btn {
+      padding: 10px 8px;
+      font-size: 14px;
+    }
+    #screen-auth .auth-body {
+      padding: 0 16px;
+    }
+    #screen-auth .auth-title {
+      font-size: 23px;
+      margin-bottom: 3px;
+    }
+    #screen-auth .auth-sub {
+      font-size: 12.5px;
+      line-height: 1.35;
+      margin-bottom: 12px;
+    }
+    #screen-auth .field-box {
+      padding: 7px 10px;
+      margin-bottom: 8px;
+      border-radius: 15px;
+      gap: 10px;
+    }
+    #screen-auth .field-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      font-size: 15px;
+    }
+    #screen-auth .field-input {
+      font-size: 14px;
+      padding: 2px 0;
+    }
+    #screen-auth .field-action {
+      padding: 5px 10px;
+      font-size: 11px;
+    }
+    #screen-auth .invite-note {
+      margin: -2px 0 9px 4px;
+      font-size: 12px;
+    }
+    #screen-auth .btn-3d {
+      padding: 13px 16px;
+      font-size: 15.5px;
+      border-radius: 15px;
+      margin-top: 2px;
+    }
+    #screen-auth .auth-footer {
+      margin-top: 10px;
+      font-size: 12.5px;
+    }
+    #screen-auth .auth-trust {
+      margin-top: 8px;
+      gap: 14px;
+      font-size: 11.5px;
+    }
+
+
+    /* ================= AUTH INPUT BOXES — BIG 3D CARD STYLE (MATCH REFERENCE) ================= */
+    #screen-auth .field-box {
+      background: #ffffff;
+      border: 2px solid #dfe8e0;
+      border-radius: 18px;
+      padding: 11px 13px;
+      margin-bottom: 11px;
+      gap: 12px;
+      min-height: 60px;
+      box-shadow:
+        0 4px 0 #e6ede7,
+        0 8px 18px rgba(17, 24, 18, 0.05),
+        inset 0 2px 0 rgba(255, 255, 255, 1);
+      transition: all 0.2s ease;
+    }
+    #screen-auth .field-box:focus-within {
+      background: #ffffff;
+      border-color: var(--green);
+      box-shadow:
+        0 0 0 4px rgba(0, 138, 14, 0.14),
+        0 5px 0 #005c09,
+        0 10px 22px rgba(0, 138, 14, 0.18);
+      transform: translateY(-1px);
+    }
+    #screen-auth .field-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: #eef6ef;
+      color: var(--green);
+      font-size: 17px;
+      box-shadow:
+        0 3px 0 #d5e5d7,
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+    }
+    #screen-auth .field-box:focus-within .field-icon {
+      background: linear-gradient(145deg, #16b823, #00730b);
+      color: #ffffff;
+      box-shadow:
+        0 4px 0 #004706,
+        0 8px 16px rgba(0, 138, 14, 0.3),
+        inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    }
+    #screen-auth .field-input {
+      font-size: 15.5px;
+      font-weight: 600;
+      padding: 4px 0;
+    }
+    #screen-auth .field-input::placeholder {
+      color: #828e83;
+      font-weight: 600;
+    }
+    #screen-auth .field-action {
+      background: #edf5ee;
+      color: var(--green-dark);
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      border-radius: 999px;
+      box-shadow: 0 2px 0 #d2e3d4, inset 0 1px 0 #fff;
+    }
+    #screen-auth .optional-pill {
+      padding: 6px 11px;
+      font-size: 11.5px;
+      box-shadow: 0 2px 0 #e6d7b5, inset 0 1px 0 #fff;
+    }
+
+
+    /* ================= LOGIN BUTTON & FULLSCREEN REFRESH SPINNER ================= */
+    .btn-mini-spinner {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(0, 100, 12, 0.22);
+      border-top-color: var(--green-dark);
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .btn-3d.loading {
+      background: #e9f5eb;
+      color: var(--green-dark);
+      box-shadow: 0 3px 0 #cfe3d2, inset 0 1px 0 #fff;
+      pointer-events: none;
+    }
+
+  </style>
+</head>
+<body>
+  <div id="splash-screen"><div class="spinner"></div></div>
+  <div id="toast" class="toast"></div>
+
+  <div class="app-shell">
+    <!-- ========== AUTH SCREEN ========== -->
+    <section id="screen-auth" class="screen active">
+      <div class="auth-hero">
+        <img src="https://images.unsplash.com/photo-1509722747041-616f39b57569?auto=format&fit=crop&w=900&q=80" alt="Subway Meal" />
+        <div class="auth-hero-top">
+          <div class="brand-pill">
+            <div class="brand-badge">SUB<span>WAY</span></div>
+            <strong>Subway</strong>
+          </div>
+          <button class="help-pill" onclick="showToast('Support opened')">? Help</button>
+        </div>
+      </div>
+
+      <div class="auth-toggle-wrap">
+        <button id="tab-signin" class="auth-toggle-btn" onclick="switchAuthMode('signin')">↪ Sign in</button>
+        <button id="tab-join" class="auth-toggle-btn active" onclick="switchAuthMode('join')">👤 Join</button>
+      </div>
+
+      <div id="form-join" class="auth-body">
+        <h1 class="auth-title">Create your account</h1>
+        <p class="auth-sub">Sign up with your phone number. Have an invite code? Add it below.</p>
+
+        <div class="field-box">
+          <div class="field-icon">👤</div>
+          <div class="field-content">
+            <span class="field-label">Full name</span>
+            <input type="text" class="field-input" placeholder="Full name" onfocus="this.placeholder='Your name'" onblur="this.placeholder='Full name'; updateFilled(this)" />
+          </div>
+        </div>
+
+        <div class="field-box">
+          <div class="field-icon">📞</div>
+          <div class="field-content">
+            <span class="field-label">Phone number</span>
+            <div class="field-row">
+              <span class="phone-prefix">+91</span>
+              <input type="tel" maxlength="10" class="field-input" placeholder="Phone number" onfocus="this.placeholder='10-digit mobile number'" onblur="this.placeholder='Phone number'; updateFilled(this)" />
+            </div>
+          </div>
+        </div>
+
+        <div class="field-box">
+          <div class="field-icon">🔒</div>
+          <div class="field-content">
+            <span class="field-label">Password</span>
+            <input type="password" class="field-input" placeholder="Password" onfocus="this.placeholder='Create password'" onblur="this.placeholder='Password'; updateFilled(this)" />
+          </div>
+          <button type="button" class="field-action" onclick="togglePass(this)">👁 Show</button>
+        </div>
+
+        <div class="field-box">
+          <div class="field-icon">🔒</div>
+          <div class="field-content">
+            <span class="field-label">Confirm password</span>
+            <input type="password" class="field-input" placeholder="Confirm password" onfocus="this.placeholder='Type it again'" onblur="this.placeholder='Confirm password'; updateFilled(this)" />
+          </div>
+          <button type="button" class="field-action" onclick="togglePass(this)">👁 Show</button>
+        </div>
+
+        <div class="field-box" id="invite-box">
+          <div class="field-icon">🎫</div>
+          <div class="field-content">
+            <span class="field-label">Invite code</span>
+            <input type="text" id="invite-input" class="field-input" placeholder="Invite code" onfocus="this.placeholder='For example A1B2C3D'" onblur="this.placeholder='Invite code'; updateFilled(this)" oninput="checkInvite(this)" />
+          </div>
+          <span class="optional-pill" id="invite-opt">Optional</span>
+          <span class="verified-check" id="invite-check">✓</span>
+        </div>
+        <div class="invite-note" id="invite-note">✓ Invited by Yasu</div>
+
+        <button class="btn-3d" onclick="enterApp(this, 'account')">Create account →</button>
+        <p class="auth-footer">Already have an account? <a onclick="switchAuthMode('signin')">Sign in</a></p>
+        <div class="auth-trust"><span>✔ Secure sign in</span><span>🔒 Encrypted</span></div>
+      </div>
+
+      <div id="form-signin" class="auth-body" style="display:none;">
+        <h1 class="auth-title">Welcome back</h1>
+        <p class="auth-sub">Sign in with the phone number you joined with</p>
+        <div class="field-box">
+          <div class="field-icon">📞</div>
+          <div class="field-content">
+            <span class="field-label">Phone number</span>
+            <div class="field-row">
+              <span class="phone-prefix">+91</span>
+              <input type="tel" maxlength="10" class="field-input" placeholder="Phone number" onfocus="this.placeholder='10-digit mobile number'" onblur="this.placeholder='Phone number'; updateFilled(this)" />
+            </div>
+          </div>
+        </div>
+        <div class="field-box">
+          <div class="field-icon">🔒</div>
+          <div class="field-content">
+            <span class="field-label">Password</span>
+            <input type="password" class="field-input" placeholder="Password" onfocus="this.placeholder='Enter password'" onblur="this.placeholder='Password'; updateFilled(this)" />
+          </div>
+          <button type="button" class="field-action" onclick="togglePass(this)">👁 Show</button>
+        </div>
+        <button class="btn-3d" style="margin-top:8px;" onclick="enterApp(this, 'account')">Sign in →</button>
+        <p class="auth-footer">Don't have an account? <a onclick="switchAuthMode('join')">Join now</a></p>
+      </div>
+    </section>
+
+    <!-- ========== HOME SCREEN ========== -->
+    <section id="screen-home" class="screen pad">
+      <div class="top-bar">
+        <div class="user-greet">
+          <div class="logo-tile">SUB<span>WAY</span></div>
+          <div>
+            <div class="greet-sub">Good evening</div>
+            <div class="greet-name">Rsgha</div>
+          </div>
+        </div>
+        <div class="icon-pill-group">
+          <button class="icon-btn" onclick="openNotice()">🔔<span class="notif-dot"></span></button>
+          <button class="icon-btn" onclick="showToast('Support chat opening')">🎧</button>
+        </div>
+      </div>
+
+      <div class="carousel-card">
+        <div class="carousel-track" id="carousel-track">
+          <div class="carousel-slide slide-1">
+            <div>
+              <small style="opacity:0.85;font-weight:700;">LIMITED OFFER</small>
+              <h2 style="font-size:24px;font-weight:800;margin:4px 0;">A Sub Can Save<br/>The Day</h2>
+              <p style="font-size:12px;opacity:0.9;">Daily payouts at 12:00 AM</p>
+            </div>
+            <div style="font-size:56px;">🥪</div>
+          </div>
+          <div class="carousel-slide slide-2">
+            <div>
+              <small style="font-weight:800;">EVERYDAY VALUE MEAL</small>
+              <h2 style="font-size:26px;font-weight:900;margin:4px 0;">$6.80 Combo</h2>
+              <p style="font-size:12px;font-weight:700;">6-inch sub, cookie & drink</p>
+            </div>
+            <div style="font-size:56px;">🥤</div>
+          </div>
+        </div>
+        <div class="slide-dots">
+          <span class="slide-dot active" id="dot-0"></span>
+          <span class="slide-dot" id="dot-1"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="payout-top">
+          <span class="payout-title">Tonight's payout</span>
+          <span class="payout-amt">+₹0</span>
+        </div>
+        <div class="progress-bg"><div class="progress-fill"></div></div>
+        <div class="payout-meta"><span>No active plans yet</span><span>12:00 AM</span></div>
+        <div class="payout-foot"><span>Paid every night</span><span>12:00 AM</span></div>
+      </div>
+
+      <div class="action-grid">
+        <button class="big-green-tile" onclick="goTab('deposit')"><div class="tile-icon">↓</div><span>Deposit</span></button>
+        <button class="big-green-tile" onclick="goTab('withdraw')"><div class="tile-icon">↑</div><span>Cash out</span></button>
+      </div>
+      <div class="action-grid">
+        <button class="cream-btn" onclick="goTab('history')">🕒 History</button>
+        <button class="cream-btn" onclick="goTab('invite')">👥 Invite</button>
+      </div>
+
+      <div class="install-banner">
+        <div class="logo-tile" style="width:42px;height:42px;font-size:8px;">SUB<span>WAY</span></div>
+        <div class="install-info"><h4>Install the Subway app</h4><p>Faster, full screen, on your home screen.</p></div>
+        <button class="install-btn" onclick="showToast('App install prompt')">Install</button>
+      </div>
+
+      <div class="card">
+        <div class="lb-head">
+          <h3 style="font-size:15px;font-weight:800;">Top trusted users</h3>
+          <span class="lb-timer">⏱ 0:01</span>
+        </div>
+        <div id="leaderboard-list"></div>
+      </div>
+    </section>
+
+    <!-- ========== PLANS SCREEN ========== -->
+    <section id="screen-plans" class="screen pad">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">Explore</div>
+          <h1 class="page-title">Plans</h1>
+          <p style="font-size:13px;color:var(--muted);">Pick a tier, then a plan that fits</p>
+        </div>
+        <button class="cream-btn" style="padding:10px 14px;" onclick="goTab('myplans')">📅 My plans</button>
+      </div>
+      <div class="tier-tabs">
+        <button class="tier-tab active" onclick="renderPlans('snack', this)"><strong>Snack</strong><span>4 plans</span></button>
+        <button class="tier-tab" onclick="renderPlans('meal', this)"><strong>Meal</strong><span>3 plans</span></button>
+        <button class="tier-tab" onclick="renderPlans('feast', this)"><strong>Feast</strong><span>2 plans</span></button>
+      </div>
+      <div class="search-row">
+        <div class="search-box">🔍 <input type="text" placeholder="Search plans" /></div>
+        <button class="sort-btn" onclick="showToast('Sorted by price')">⇅</button>
+      </div>
+      <p id="plans-subtitle" style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">Easy starter plans · 4 plans</p>
+      <div id="plans-container"></div>
+    </section>
+
+    <!-- ========== ACCOUNT SCREEN ========== -->
+    <section id="screen-account" class="screen pad">
+      <div class="acc-profile">
+        <div class="acc-avatar">R<span class="acc-verified">✓</span></div>
+        <div style="flex:1;">
+          <h1 style="font-size:23px;font-weight:800;">Rsgha</h1>
+          <div class="acc-chips">
+            <span class="chip-cream">+91 3123123123</span>
+            <span class="chip-gold">8B0C84B</span>
+          </div>
+        </div>
+        <button class="support-chip" onclick="showToast('Support chat')">🎧</button>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:14.5px;font-weight:800;">Balance</h3>
+        <div class="balance-body">
+          <div class="donut-ring">
+            <div class="donut-inner">
+              <small>WALLET</small>
+              <strong>₹0</strong>
+            </div>
+          </div>
+          <div class="bal-rows">
+            <div class="bal-row"><span class="bal-dot" style="background:var(--green);"></span>Wallet<strong>₹0</strong></div>
+            <div class="bal-row"><span class="bal-dot" style="background:var(--yellow);"></span>Withdrawable<strong>₹0</strong></div>
+            <div class="bal-row"><span class="bal-dot" style="background:#0a3014;"></span>In plans<strong>₹0</strong></div>
+          </div>
+        </div>
+        <div class="member-strip">Member since Dec 2026 · Added ₹0 · Withdrawn ₹0</div>
+        <div class="action-grid" style="margin-bottom:0;">
+          <button class="btn-3d" style="padding:13px;" onclick="goTab('deposit')">↓ Deposit</button>
+          <button class="btn-3d dark" style="padding:13px;" onclick="goTab('withdraw')">↑ Withdraw</button>
+        </div>
+      </div>
+
+      <div class="section-label">Money</div>
+      <div class="menu-grid">
+        <button class="menu-tile" onclick="goTab('history')">
+          <div class="menu-icon">🕒</div>
+          <strong>Records</strong>
+          <span>Full statement of your acc...</span>
+        </button>
+        <button class="menu-tile" onclick="goTab('withdrawals')">
+          <div class="menu-icon">↑</div>
+          <strong>Withdrawals</strong>
+          <span>Track every withdrawal</span>
+        </button>
+        <button class="menu-tile" onclick="goTab('myplans')">
+          <div class="menu-icon">📅</div>
+          <strong>My plans</strong>
+          <span>Active plans and next payo...</span>
+        </button>
+        <button class="menu-tile" onclick="goTab('history')">
+          <div class="menu-icon">✨</div>
+          <strong>Earnings</strong>
+          <span>Plan, invite and game rewa...</span>
+        </button>
+        <button class="menu-tile" onclick="goTab('myplans')">
+          <div class="menu-icon">🛍</div>
+          <strong>Purchases</strong>
+          <span>Plans you have bought</span>
+        </button>
+        <button class="menu-tile" onclick="goTab('bank')">
+          <div class="menu-icon">🏦</div>
+          <strong>Bank & UPI</strong>
+          <span id="acc-bank-status">Not added</span>
+        </button>
+      </div>
+
+      <div class="install-banner yellow" style="margin-top:18px;">
+        <div class="menu-icon" style="margin-bottom:0;background:#0a8a14;">📱</div>
+        <div class="install-info"><h4>Install the app</h4><p>Add it to your home screen</p></div>
+        <button class="install-btn" onclick="showToast('Installing app...')">Install</button>
+      </div>
+
+      <div class="acc-list-card">
+        <button class="acc-list-row" onclick="goTab('bank')">
+          <div class="alr-icon">👤</div>
+          <div class="alr-text"><strong>Edit profile</strong><span>Name and password</span></div>
+          <span style="color:var(--muted);font-size:18px;">›</span>
+        </button>
+        <button class="acc-list-row" onclick="showToast('Chat with our team on Telegram')">
+          <div class="alr-icon">🎧</div>
+          <div class="alr-text"><strong>Support</strong><span>Chat with our team on Telegram</span></div>
+          <span style="color:var(--muted);font-size:18px;">›</span>
+        </button>
+      </div>
+
+      <button class="signout-btn" onclick="signOutApp()">↪ Sign out</button>
+    </section>
+
+    <!-- ========== DEPOSIT SCREEN ========== -->
+    <section id="screen-deposit" class="screen pad">
+      <div class="sub-header">
+        <button class="back-btn" onclick="goBack()">‹</button>
+        <div>
+          <div class="sub-title">Deposit</div>
+          <div class="sub-desc">Add money to your wallet</div>
+        </div>
+        <div class="spacer"></div>
+        <button class="support-chip" onclick="showToast('Telegram Support')">🎧</button>
+      </div>
+
+      <div class="hero-green-card" style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:12.5px;opacity:0.9;font-weight:600;">Wallet balance</div>
+          <div style="font-size:34px;font-weight:800;margin:2px 0;">₹0</div>
+          <div style="font-size:12px;opacity:0.85;">Added so far ₹0</div>
+        </div>
+        <div style="width:52px;height:52px;border-radius:16px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:24px;">👛</div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:14.5px;font-weight:800;margin-bottom:10px;">How much?</h3>
+        <div class="amount-input-wrap">
+          <span class="amount-rupee">₹</span>
+          <input id="deposit-amount" type="number" class="amount-input" placeholder="0" oninput="onDepositInput(this.value)" />
+        </div>
+        <p style="font-size:12px;color:var(--muted);font-weight:600;margin-top:8px;">Minimum ₹439</p>
+        <div class="preset-grid">
+          <button class="preset-btn" onclick="setDeposit(439, this)">₹439</button>
+          <button class="preset-btn" onclick="setDeposit(759, this)">₹759</button>
+          <button class="preset-btn" onclick="setDeposit(1249, this)">₹1,249</button>
+          <button class="preset-btn" onclick="setDeposit(1599, this)">₹1,599</button>
+          <button class="preset-btn" onclick="setDeposit(1999, this)">₹1,999</button>
+          <button class="preset-btn" onclick="setDeposit(3459, this)">₹3,459</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:14.5px;font-weight:800;margin-bottom:12px;">Pay with</h3>
+        <div class="pay-method selected" onclick="selectPayLink(this)">
+          <div class="pm-icon">⚡</div>
+          <div class="pm-info">
+            <div class="pm-title">WatchPay UPI <span class="pm-badge">FAST</span></div>
+            <div class="pm-sub">UPI · GPay, PhonePe, Paytm and more</div>
+          </div>
+          <div class="pm-radio">✓</div>
+        </div>
+
+      </div>
+
+      <div class="trust-strip">
+        <div class="trust-item"><div class="trust-icon">⚡</div><span>Instant credit</span></div>
+        <div class="trust-item"><div class="trust-icon">%</div><span>Zero fee</span></div>
+        <div class="trust-item"><div class="trust-icon">🛡</div><span>Secure</span></div>
+        <div class="trust-item"><div class="trust-icon">🔒</div><span>Encrypted</span></div>
+      </div>
+
+      <div class="help-card" onclick="showToast('Opening Telegram Support...')">
+        <div class="menu-icon" style="margin-bottom:0;">🎧</div>
+        <div style="flex:1;">
+          <strong style="font-size:14px;display:block;">Need help?</strong>
+          <span style="font-size:12px;color:var(--muted);">Need help adding money? Chat with us on Telegram.</span>
+        </div>
+        <span style="font-size:18px;color:var(--muted);">›</span>
+      </div>
+
+      <button id="deposit-cta" class="btn-3d disabled" onclick="submitDeposit()">Enter an amount</button>
+    </section>
+
+    <!-- ========== WITHDRAW SCREEN ========== -->
+    <section id="screen-withdraw" class="screen pad">
+      <div class="sub-header">
+        <button class="back-btn" onclick="goBack()">‹</button>
+        <div>
+          <div class="sub-title">Withdraw</div>
+          <div class="sub-desc">Send money to your bank or UPI</div>
+        </div>
+        <div class="spacer"></div>
+        <button class="support-chip" onclick="showToast('Telegram Support')">🎧</button>
+      </div>
+
+      <div class="hero-green-card">
+        <div style="font-size:12.5px;opacity:0.9;font-weight:600;">Available to withdraw</div>
+        <div style="font-size:36px;font-weight:800;margin-top:2px;">₹0</div>
+      </div>
+
+      <div class="card" style="background:var(--cream);padding:11px 14px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;margin-bottom:14px;">
+        <span style="color:var(--green);">✔</span> 1 of 1 left today
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:14.5px;font-weight:800;margin-bottom:10px;">How much?</h3>
+        <div class="amount-input-wrap">
+          <span class="amount-rupee">₹</span>
+          <input id="withdraw-amount" type="number" class="amount-input" placeholder="0" />
+        </div>
+        <p style="font-size:12px;color:var(--muted);font-weight:600;margin-top:8px;">Minimum ₹190</p>
+        <div class="preset-grid">
+          <button class="preset-btn" onclick="setWithdraw(200, this)">₹200</button>
+          <button class="preset-btn" onclick="setWithdraw(500, this)">₹500</button>
+          <button class="preset-btn" onclick="setWithdraw(1000, this)">₹1,000</button>
+          <button class="preset-btn" onclick="setWithdraw(2000, this)">₹2,000</button>
+          <button class="preset-btn" onclick="setWithdraw(50000, this)">₹50,000</button>
+        </div>
+      </div>
+
+      <h3 style="font-size:14.5px;font-weight:800;margin:0 0 10px 4px;">Paid to</h3>
+      <div class="paid-toggle">
+        <button class="paid-tab active" onclick="togglePaidTo('bank', this)">🏦 Bank account</button>
+        <button class="paid-tab" onclick="togglePaidTo('upi', this)">⚡ UPI</button>
+      </div>
+
+      <div class="add-bank-box" id="bank-add-box" onclick="openBankSheet()">
+        <div class="add-plus">+</div>
+        <strong style="display:block;font-size:15px;">Add bank account</strong>
+        <span style="font-size:12px;color:var(--muted);">Needed to withdraw · account number and IFSC</span>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 4px 10px;">
+        <h3 style="font-size:14.5px;font-weight:800;">Latest withdrawal</h3>
+        <a style="font-size:13px;font-weight:800;color:var(--green);cursor:pointer;" onclick="goTab('withdrawals')">See all ›</a>
+      </div>
+      <div class="card" style="background:var(--cream);text-align:center;color:var(--muted);font-size:13.5px;font-weight:600;padding:18px;">
+        No withdrawals yet
+      </div>
+
+      <div class="help-card" onclick="showToast('Opening Telegram Support...')">
+        <div class="menu-icon" style="margin-bottom:0;">🎧</div>
+        <div style="flex:1;">
+          <strong style="font-size:14px;display:block;">Need help?</strong>
+          <span style="font-size:12px;color:var(--muted);">Questions about a withdrawal? Chat with us on Telegram.</span>
+        </div>
+        <span style="font-size:18px;color:var(--muted);">›</span>
+      </div>
+
+      <button class="btn-3d" onclick="showToast('Please add Bank/UPI details first')">🔒 Withdraw</button>
+    </section>
+
+    <!-- ========== HISTORY SCREEN ========== -->
+    <section id="screen-history" class="screen pad">
+      <div class="sub-header">
+        <button class="back-btn" onclick="goBack()">‹</button>
+        <div>
+          <div class="sub-title">History</div>
+          <div class="sub-desc">Every rupee in and out</div>
+        </div>
+      </div>
+
+      <div class="hero-green-card">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;letter-spacing:0.6px;opacity:0.9;">
+          <span>DECEMBER</span>
+          <span>This month</span>
+        </div>
+        <div class="month-grid">
+          <div class="month-stat">
+            <div class="ms-icon">↓</div>
+            <div><small style="font-size:11px;opacity:0.85;">Money in</small><div style="font-size:20px;font-weight:800;">₹0</div></div>
+          </div>
+          <div class="month-stat">
+            <div class="ms-icon" style="background:rgba(255,255,255,0.2);color:#fff;">↑</div>
+            <div><small style="font-size:11px;opacity:0.85;">Money out</small><div style="font-size:20px;font-weight:800;">₹0</div></div>
+          </div>
+        </div>
+        <div style="height:4px;background:rgba(255,255,255,0.85);border-radius:999px;"></div>
+      </div>
+
+      <div class="filter-pills">
+        <button class="filter-pill active" onclick="filterHistory(this)">All</button>
+        <button class="filter-pill" onclick="filterHistory(this)">Deposits</button>
+        <button class="filter-pill" onclick="filterHistory(this)">Withdrawals</button>
+        <button class="filter-pill" onclick="filterHistory(this)">Plans</button>
+        <button class="filter-pill" onclick="filterHistory(this)">Earnings</button>
+      </div>
+
+      <div class="empty-card">
+        <div class="empty-icon">🧾</div>
+        <p style="font-size:14.5px;font-weight:700;color:#485249;">Nothing here yet</p>
+      </div>
+    </section>
+
+    <!-- ========== WITHDRAWALS TRACKER SCREEN ========== -->
+    <section id="screen-withdrawals" class="screen pad">
+      <div class="sub-header">
+        <button class="back-btn" onclick="goBack()">‹</button>
+        <div>
+          <div class="sub-title">Withdrawals</div>
+          <div class="sub-desc">Every withdrawal, step by step</div>
+        </div>
+      </div>
+
+      <div class="wd-stats">
+        <div class="wd-stat-card green"><small>Received</small><strong>₹0</strong></div>
+        <div class="wd-stat-card"><small>On the way</small><strong>₹0</strong></div>
+        <div class="wd-stat-card"><small>Tax 10%</small><strong>₹0</strong></div>
+      </div>
+
+      <p style="font-size:11px;font-weight:800;letter-spacing:0.6px;color:var(--muted);text-transform:uppercase;margin:0 4px 12px;">
+        Recent · 10% tax is taken from each paid withdrawal
+      </p>
+
+      <div class="empty-card">
+        <div class="empty-icon">🧾</div>
+        <p style="font-size:14.5px;font-weight:700;color:#485249;">No withdrawals yet</p>
+      </div>
+    </section>
+
+    <!-- ========== MY PLANS SCREEN ========== -->
+    <section id="screen-myplans" class="screen pad">
+      <div class="sub-header">
+        <button class="back-btn" onclick="goTab('plans')">‹</button>
+        <div>
+          <div class="sub-title">My plans</div>
+          <div class="sub-desc">Daily earnings, day by day</div>
+        </div>
+      </div>
+      <div class="hero-green-card">
+        <div style="font-size:13px;opacity:0.9;">Earned from plans</div>
+        <div style="font-size:36px;font-weight:800;margin:4px 0;">₹0</div>
+        <div class="month-grid" style="margin-bottom:0;">
+          <div class="month-stat"><div><small style="opacity:0.85;">Active plans</small><div style="font-size:20px;font-weight:800;">0</div></div></div>
+          <div class="month-stat"><div><small style="opacity:0.85;">Still to come</small><div style="font-size:20px;font-weight:800;">₹0</div></div></div>
+        </div>
+      </div>
+      <div class="card" style="background:var(--cream);font-size:13px;line-height:1.5;color:#3d463e;">
+        ⓘ Daily earnings land in your withdrawal balance every night at 12:00 AM, starting the first midnight after you buy. You can cash them out anytime. New plans are bought with deposited money only.
+      </div>
+      <div class="empty-card">
+        <div class="empty-icon">📦</div>
+        <p style="font-size:14.5px;font-weight:700;margin-bottom:16px;">You haven't bought any plans yet</p>
+        <button class="btn-3d" style="width:auto;padding:12px 26px;margin:0 auto;" onclick="goTab('plans')">Explore plans</button>
+      </div>
+    </section>
+
+    <!-- ========== INVITE SCREEN ========== -->
+    <section id="screen-invite" class="screen pad">
+      <div class="eyebrow">Invite & earn</div>
+      <h1 class="page-title">Invite friends,<br/>earn together</h1>
+      <p style="font-size:13.5px;color:var(--muted);margin-top:4px;">You get 80% of each friend's first deposit.</p>
+      <div class="invite-hero-card">
+        <div style="min-width:0;">
+          <small style="opacity:0.85;font-weight:700;font-size:11px;">YOUR INVITE CODE</small>
+          <div class="inv-code">8B0C84B</div>
+          <div style="font-size:11.5px;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:205px;">subwayfoodsmeal.pages.dev/regis...</div>
+        </div>
+        <div class="inv-badge"><strong>80%</strong><span>1ST DEPOSIT</span></div>
+      </div>
+      <div class="action-grid" style="margin-bottom:16px;">
+        <button class="cream-btn" onclick="copyCode()">📋 Copy</button>
+        <button class="btn-3d" style="padding:12px;" onclick="showToast('Share link ready')">↗ Share</button>
+      </div>
+      <div class="card">
+        <h3 style="font-size:15px;font-weight:800;">Your rewards</h3>
+        <div class="rewards-grid">
+          <div class="reward-item">
+            <div class="icon-box-3d">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+            <div style="font-size:20px;font-weight:800;">0</div>
+            <small style="color:var(--muted);font-weight:600;">Friends</small>
+          </div>
+          <div class="reward-item">
+            <div class="icon-box-3d">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>
+            </div>
+            <div style="font-size:20px;font-weight:800;">0</div>
+            <small style="color:var(--muted);font-weight:600;">Deposited</small>
+          </div>
+          <div class="reward-item">
+            <div class="coin-3d-wrap">
+              <div class="coin-3d">₹</div>
+            </div>
+            <div style="font-size:20px;font-weight:800;color:var(--green);">₹0</div>
+            <small style="color:var(--muted);font-weight:600;">You earned</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="font-size:15px;font-weight:800;">How it works</h3>
+        <div class="hiw-flow">
+          <div class="hiw-step">
+            <div class="icon-box-3d">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/></svg>
+              <span class="step-num">1</span>
+            </div>
+            <div class="hiw-title">Share</div>
+            <small class="hiw-sub">Send your code or link</small>
+          </div>
+
+          <div class="hiw-arrow" aria-hidden="true">
+            <span class="flow-dash"></span>
+            <span class="flow-dash d2"></span>
+            <span class="flow-head"></span>
+          </div>
+
+          <div class="hiw-step">
+            <div class="icon-box-3d">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+              <span class="step-num">2</span>
+            </div>
+            <div class="hiw-title">They join</div>
+            <small class="hiw-sub">You get ₹50 right away</small>
+          </div>
+
+          <div class="hiw-arrow" aria-hidden="true">
+            <span class="flow-dash"></span>
+            <span class="flow-dash d2"></span>
+            <span class="flow-head"></span>
+          </div>
+
+          <div class="hiw-step">
+            <div class="icon-box-3d">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+              <span class="step-num">3</span>
+            </div>
+            <div class="hiw-title">You earn 80%</div>
+            <small class="hiw-sub">Of their first deposit</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="invite-info-banner">
+        <div class="iib-icon">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+        </div>
+        <span>Invite rewards go to your withdrawal balance. You can withdraw them any time, but they can't be used to buy plans.</span>
+      </div>
+      <div class="card" style="text-align:center;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h3 style="font-size:15px;font-weight:800;">Your circle</h3>
+          <div style="display:flex;gap:6px;">
+            <span class="optional-pill">First deposits · 0</span>
+            <span class="optional-pill" style="background:#f1f3f0;color:#444;">Everyone · 0</span>
+          </div>
+        </div>
+        <div style="width:48px;height:48px;border-radius:14px;background:var(--green-light);color:var(--green);display:inline-flex;align-items:center;justify-content:center;font-weight:900;margin-bottom:10px;">%</div>
+        <p style="font-size:13px;color:var(--muted);line-height:1.45;">No first deposits yet. When a friend adds money for the first time, you get 80% and it shows here.</p>
+      </div>
+    </section>
+
+    <!-- ========== BANK & UPI SETTINGS SCREEN ========== -->
+    <section id="screen-bank" class="screen pad">
+      <div class="sub-header">
+        <button class="back-btn" onclick="goBack()">‹</button>
+        <div>
+          <div class="sub-title">Bank & UPI</div>
+          <div class="sub-desc">Manage payout accounts & personal details</div>
+        </div>
+      </div>
+
+      <div class="dashed-add-card" id="settings-bank-card" onclick="openBankSheet()">
+        <div class="add-plus">+</div>
+        <strong style="display:block;font-size:16px;">Add bank account</strong>
+        <span style="font-size:12.5px;color:var(--muted);">Needed to withdraw · account number and IFSC</span>
+      </div>
+      <p class="settings-note">Withdrawals go only to this account. Double-check the account number and IFSC.</p>
+
+      <h3 style="font-size:15.5px;font-weight:800;margin-bottom:10px;">UPI for withdrawals</h3>
+      <div class="dashed-add-card" id="settings-upi-card" onclick="promptUpi()">
+        <div class="add-plus">+</div>
+        <strong style="display:block;font-size:16px;">Add UPI ID</strong>
+        <span style="font-size:12.5px;color:var(--muted);">GPay, PhonePe, Paytm or any UPI app</span>
+      </div>
+      <p class="settings-note">Pick Bank account or UPI each time you withdraw. Double-check the UPI ID.</p>
+
+      <h3 style="font-size:15.5px;font-weight:800;margin-bottom:10px;">Personal details</h3>
+      <div class="card">
+        <div class="field-box has-value">
+          <div class="field-icon">👤</div>
+          <div class="field-content">
+            <span class="field-label">Full name</span>
+            <input id="profile-name-input" type="text" class="field-input" value="Rsgha" />
+          </div>
+          <span class="verified-dot">✓</span>
+        </div>
+        <div class="field-box has-value" style="background:#f3f5f3;">
+          <div class="field-icon">📞</div>
+          <div class="field-content">
+            <span class="field-label">Phone number</span>
+            <input type="text" class="field-input" value="+91 3123123123" readonly style="color:#455046;" />
+          </div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin:-4px 0 14px 4px;">Your phone number can't be changed</p>
+        <button class="btn-3d" onclick="savePersonalDetails()">Save details</button>
+      </div>
+    </section>
+
+    <!-- ========== FLIP & WIN SCREEN ========== -->
+    <section id="screen-flip" class="screen pad">
+      <div class="eyebrow">Lucky cards</div>
+      <h1 class="page-title">Flip & win</h1>
+      <p style="font-size:13.5px;color:var(--muted);margin-top:2px;">Pick any card. Every card hides a reward.</p>
+
+      <div class="flip-top-row">
+        <div class="flip-count-card">
+          <div class="flip-num-badge" id="flips-left-num">2</div>
+          <div>
+            <strong id="flips-left-label" style="display:block;font-size:14.5px;font-weight:800;">flips left</strong>
+            <span id="flips-left-sub" style="font-size:11.5px;color:var(--muted);">2/2 free today</span>
+          </div>
+        </div>
+        <div class="flip-bal-card">
+          <small style="font-size:11px;opacity:0.85;font-weight:600;">Withdrawable</small>
+          <strong id="flip-withdrawable" style="font-size:24px;font-weight:800;">₹2</strong>
+        </div>
+      </div>
+
+      <div class="flip-deck-wrap">
+        <div class="flip-grid" id="flip-grid"></div>
+      </div>
+
+      <button class="btn-3d" style="margin-bottom:16px;" onclick="goTab('plans')">Get bonus flips with a plan</button>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3 style="font-size:15px;font-weight:800;">Hidden in the deck</h3>
+          <span class="optional-pill" id="found-count-pill">1 of 9 found</span>
+        </div>
+        <div class="deck-hidden-grid">
+          <div class="dh-tile"><span class="dh-check">✓</span>🎁<strong>₹2</strong></div>
+          <div class="dh-tile">🎁<strong>₹5</strong></div>
+          <div class="dh-tile">🎁<strong>₹10</strong></div>
+          <div class="dh-tile">🎁<strong>₹15</strong></div>
+          <div class="dh-tile miss">↻<strong>Try again</strong></div>
+          <div class="dh-tile">🎁<strong>₹20</strong></div>
+          <div class="dh-tile" id="dh-25">🎁<strong>₹25</strong></div>
+          <div class="dh-tile jackpot">👑<strong>₹100</strong></div>
+          <div class="dh-tile">🎁<strong>₹50</strong></div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);line-height:1.45;">⚡ Whatever you win goes straight to your withdrawal balance.</p>
+      </div>
+
+      <div class="section-label">More flips</div>
+      <div class="more-flips-grid">
+        <div class="mf-card">
+          <div class="mf-icon">📅</div>
+          <strong>2 free a day</strong>
+          <span>Resets at midnight IST</span>
+        </div>
+        <div class="mf-card">
+          <div class="mf-icon">➕</div>
+          <strong>Add ₹500+</strong>
+          <span>+1 flip when credited</span>
+        </div>
+        <div class="mf-card">
+          <div class="mf-icon">🛍</div>
+          <strong>Buy any plan</strong>
+          <span>+1 flip with each plan</span>
+        </div>
+        <div class="mf-card">
+          <div class="mf-icon">⚡</div>
+          <strong>Paid instantly</strong>
+          <span>Wins go to withdrawal balance</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ========== BANK ACCOUNT BOTTOM SHEET ========== -->
+  <div id="bank-sheet-backdrop" class="sheet-backdrop" onclick="if(event.target===this) closeBankSheet()">
+    <div class="bank-sheet">
+      <div class="sheet-head">
+        <h2 style="font-size:21px;font-weight:800;">Bank account</h2>
+        <button class="sheet-close" onclick="closeBankSheet()">✕</button>
+      </div>
+
+      <div class="bank-card-preview">
+        <div class="bc-top">
+          <span style="font-size:13px;font-weight:800;">🏦 Bank account</span>
+          <span style="font-size:10px;font-weight:800;letter-spacing:0.8px;opacity:0.85;">PAYOUT</span>
+        </div>
+        <div class="bc-chip"></div>
+        <div class="bc-number" id="bc-preview-num">•••• •••• 0000</div>
+        <div class="bc-bottom">
+          <div>
+            <div class="bc-label">Account holder</div>
+            <div class="bc-val" id="bc-preview-holder">Rsgha</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="bc-label">IFSC</div>
+            <div class="bc-val" id="bc-preview-ifsc">XXXX0000000</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-box has-value">
+        <div class="field-icon">👤</div>
+        <div class="field-content">
+          <span class="field-label">Account holder name</span>
+          <input id="bank-holder-input" type="text" class="field-input" value="Rsgha" oninput="updateBankPreview()" />
+        </div>
+        <span class="verified-dot">✓</span>
+      </div>
+
+      <div class="field-box">
+        <div class="field-icon">#</div>
+        <div class="field-content">
+          <span class="field-label">Account number</span>
+          <input id="bank-num-input" type="tel" class="field-input" placeholder="Account number" oninput="updateBankPreview(); updateFilled(this)" />
+        </div>
+      </div>
+
+      <div class="sheet-grid-2">
+        <div class="field-box">
+          <div class="field-icon">🏛</div>
+          <div class="field-content">
+            <span class="field-label">IFSC code</span>
+            <input id="bank-ifsc-input" type="text" class="field-input" placeholder="IFSC code" style="text-transform:uppercase;" oninput="updateBankPreview(); updateFilled(this)" />
+          </div>
+        </div>
+        <div class="field-box">
+          <div class="field-icon">🏢</div>
+          <div class="field-content">
+            <span class="field-label">Bank name</span>
+            <input id="bank-name-input" type="text" class="field-input" placeholder="Bank name" oninput="updateFilled(this)" />
+          </div>
+        </div>
+      </div>
+
+      <button class="btn-3d" style="margin-top:6px;" onclick="saveBankAccount()">Save bank account</button>
+    </div>
+  </div>
+
+  <!-- ========== FLIP REWARD POPUP MODAL ========== -->
+  <div id="flip-reward-modal" class="modal-backdrop">
+    <div class="notice-modal" style="text-align:center;padding:24px 20px;">
+      <button class="notice-close" style="background:var(--cream);color:var(--text);" onclick="closeFlipReward()">✕</button>
+      <div style="font-size:56px;margin:10px 0;">🎁</div>
+      <div style="font-size:13.5px;color:var(--muted);font-weight:700;">Your card hides</div>
+      <div id="reward-amt-text" style="font-size:44px;font-weight:900;color:var(--green);margin:4px 0 12px;">+₹25</div>
+      <div style="display:inline-block;background:var(--green-light);color:var(--green-dark);font-size:13px;font-weight:800;padding:8px 16px;border-radius:999px;margin-bottom:20px;">
+        Withdrawable balance now <span id="reward-new-bal">₹27</span>
+      </div>
+      <div class="action-grid" style="margin-bottom:0;">
+        <button class="cream-btn" onclick="closeFlipReward(); goTab('withdraw');">Withdraw</button>
+        <button class="btn-3d" style="padding:13px;" onclick="closeFlipReward()">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== IMPORTANT NOTICE MODAL ========== -->
+  <div id="notice-modal" class="modal-backdrop">
+    <div class="notice-modal">
+      <div class="notice-head">
+        <button class="notice-close" onclick="closeNotice()">✕</button>
+        <div class="notice-icon">📢</div>
+        <h2 style="font-size:22px;font-weight:800;">Important Notice</h2>
+      </div>
+      <div class="notice-body">
+        <div class="notice-item"><span class="ni-icon">↗</span> Minimum deposit is ₹439</div>
+        <div class="notice-item"><span class="ni-icon">🏦</span> Get income in Bank & UPI</div>
+        <div class="notice-item"><span class="ni-icon">🎁</span> Get 2 free card flips every day.</div>
+        <div class="notice-item"><span class="ni-icon">👥</span> Invite friends and earn money.</div>
+        <button class="btn-3d" style="margin-top:14px;" onclick="showToast('Opening Telegram...')">✈ Join our Telegram</button>
+        <button style="width:100%;border:none;background:transparent;color:var(--green);font-weight:800;font-size:15px;padding:14px 0 4px;cursor:pointer;" onclick="closeNotice()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== BOTTOM NAV ========== -->
+  <div class="bottom-nav-wrap" id="bottom-nav">
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="home" onclick="goTab('home')"><span>🏠</span>Home</button>
+      <button class="nav-btn" data-tab="plans" onclick="goTab('plans')"><span>🛍</span>Plans</button>
+      <button class="nav-btn" data-tab="invite" onclick="goTab('invite')"><span>👥</span>Invite</button>
+      <button class="nav-btn" data-tab="account" onclick="goTab('account')"><span>👤</span>Account</button>
+    </nav>
+    <button class="flip-fab" onclick="goTab('flip')"><span>🃏</span>Flip</button>
+  </div>
+
+  <script>
+    // Splash
+    setTimeout(() => {
+      const s = document.getElementById('splash-screen');
+      s.style.opacity = '0';
+      setTimeout(() => s.style.display = 'none', 150);
+    }, 200);
+
+    // Carousel
+    let slideIdx = 0;
+    setInterval(() => {
+      slideIdx = (slideIdx + 1) % 2;
+      document.getElementById('carousel-track').style.transform = `translateX(-${slideIdx * 100}%)`;
+      document.getElementById('dot-0').classList.toggle('active', slideIdx === 0);
+      document.getElementById('dot-1').classList.toggle('active', slideIdx === 1);
+    }, 3500);
+
+    // Navigation History
+    let lastMainTab = 'home';
+    const mainTabs = ['home', 'plans', 'invite', 'account', 'flip'];
+
+    function goTab(tab, save = true) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById('screen-' + tab);
+      if (target) target.classList.add('active');
+      if (mainTabs.includes(tab)) {
+        lastMainTab = tab;
+        document.getElementById('bottom-nav').classList.add('show');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      } else {
+        document.getElementById('bottom-nav').classList.remove('show');
+      }
+      if (save) {
+        try {
+          localStorage.setItem('subway_current_tab', tab);
+          localStorage.setItem('subway_last_main_tab', lastMainTab);
+        } catch (e) {}
+      }
+      window.scrollTo(0, 0);
+    }
+
+    function goBack() { goTab(lastMainTab); }
+
+    // Auth toggle
+    function switchAuthMode(mode) {
+      document.getElementById('tab-join').classList.toggle('active', mode === 'join');
+      document.getElementById('tab-signin').classList.toggle('active', mode === 'signin');
+      document.getElementById('form-join').style.display = mode === 'join' ? 'block' : 'none';
+      document.getElementById('form-signin').style.display = mode === 'signin' ? 'block' : 'none';
+    }
+    function updateFilled(input) {
+      input.closest('.field-box').classList.toggle('has-value', input.value.trim().length > 0);
+    }
+    function togglePass(btn) {
+      const input = btn.closest('.field-box').querySelector('input');
+      const isPass = input.type === 'password';
+      input.type = isPass ? 'text' : 'password';
+      btn.textContent = isPass ? '🙈 Hide' : '👁 Show';
+    }
+    function checkInvite(input) {
+      const verified = input.value.trim().length >= 5;
+      document.getElementById('invite-opt').style.display = verified ? 'none' : 'inline-block';
+      document.getElementById('invite-check').style.display = verified ? 'flex' : 'none';
+      document.getElementById('invite-note').style.display = verified ? 'flex' : 'none';
+    }
+    function enterApp(btn, targetTab = 'account') {
+      const origHTML = btn ? btn.innerHTML : '';
+      const isJoin = origHTML.toLowerCase().includes('create');
+      if (btn) {
+        btn.classList.add('loading');
+        btn.innerHTML = `<span class="btn-mini-spinner"></span> ${isJoin ? 'Creating account' : 'Sign in'}`;
+      }
+      // Step 1: instant button loading flash (150ms)
+      setTimeout(() => {
+        const splash = document.getElementById('splash-screen');
+        if (splash) {
+          splash.style.display = 'flex';
+          splash.style.opacity = '1';
+        }
+        // Step 2: quick green refresh spinner (350ms), then open page + Important Notice popup instantly
+        setTimeout(() => {
+          try { localStorage.setItem('subway_logged_in', '1'); } catch (e) {}
+          goTab(targetTab);
+          if (btn) {
+            btn.classList.remove('loading');
+            btn.innerHTML = origHTML;
+          }
+          if (splash) {
+            splash.style.display = 'none';
+            splash.style.opacity = '0';
+          }
+          openNotice();
+        }, 350);
+      }, 150);
+    }
+
+    // Deposit Logic
+    function setDeposit(amt, btn) {
+      document.getElementById('deposit-amount').value = amt;
+      btn.closest('.preset-grid').querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      onDepositInput(amt);
+    }
+    function onDepositInput(val) {
+      const num = parseInt(val || 0, 10);
+      const cta = document.getElementById('deposit-cta');
+      if (num >= 439) {
+        cta.classList.remove('disabled');
+        cta.textContent = `Pay ₹${num.toLocaleString('en-IN')}`;
+      } else {
+        cta.classList.add('disabled');
+        cta.textContent = num > 0 ? 'Minimum ₹439' : 'Enter an amount';
+      }
+    }
+    function selectPayLink(el) {
+      el.parentElement.querySelectorAll('.pay-method').forEach(m => m.classList.remove('selected'));
+      el.classList.add('selected');
+    }
+    function submitDeposit() {
+      const num = parseInt(document.getElementById('deposit-amount').value || 0, 10);
+      if (num >= 439) showToast(`Opening UPI payment for ₹${num}`);
+    }
+
+    // Withdraw Logic
+    function setWithdraw(amt, btn) {
+      document.getElementById('withdraw-amount').value = amt;
+      btn.closest('.preset-grid').querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function togglePaidTo(mode, btn) {
+      btn.parentElement.querySelectorAll('.paid-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      const box = document.getElementById('bank-add-box');
+      if (mode === 'bank') {
+        box.innerHTML = `<div class="add-plus">+</div><strong style="display:block;font-size:15px;">Add bank account</strong><span style="font-size:12px;color:var(--muted);">Needed to withdraw · account number and IFSC</span>`;
+      } else {
+        box.innerHTML = `<div class="add-plus">+</div><strong style="display:block;font-size:15px;">Add UPI ID</strong><span style="font-size:12px;color:var(--muted);">Instant payout · name@upi</span>`;
+      }
+    }
+
+    // History Filter
+    function filterHistory(btn) {
+      btn.parentElement.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    // Modals & Toast
+    function openNotice() { document.getElementById('notice-modal').classList.add('open'); }
+    function closeNotice() { document.getElementById('notice-modal').classList.remove('open'); }
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.style.display = 'none', 2000);
+    }
+    function copyCode() {
+      navigator.clipboard?.writeText('8B0C84B');
+      showToast('Invite code copied!');
+    }
+
+    // Leaderboard
+    const users = [
+      ['1', 'Nikhil', '₹16,800', '₹45,700'],
+      ['2', 'Diya', '₹18,900', '₹96,600'],
+      ['4', 'Tanya', '₹12,400', '₹67,100'],
+      ['5', 'Arjun', '₹7,100', '₹34,300'],
+      ['6', 'Aditya', '₹16,300', '₹76,600'],
+      ['7', 'Kavya', '₹12,000', '₹28,700'],
+      ['8', 'Manav', '₹8,400', '₹38,200'],
+      ['9', 'Saanvi', '₹13,100', '₹37,900'],
+      ['10', 'Shreya', '₹5,400', '₹27,400']
+    ];
+    document.getElementById('leaderboard-list').innerHTML = users.map(u => `
+      <div class="lb-row">
+        <span class="lb-rank">${u[0]}</span>
+        <span class="lb-name">${u[1]}</span>
+        <div class="lb-col"><div class="lb-val">${u[2]}</div><div class="lb-lbl">Deposit</div></div>
+        <div class="lb-col"><div class="lb-val green">${u[3]}</div><div class="lb-lbl">Withdrawal</div></div>
+      </div>
+    `).join('');
+
+    // Plans
+    const plansData = {
+      snack: {
+        sub: 'Easy starter plans · 4 plans',
+        label: 'SNACK',
+        items: [
+          { name: 'Plan A', price: '₹439', days: '21 days', daily: '₹406', total: '₹8,542' },
+          { name: 'Plan B', price: '₹759', days: '12 days', daily: '₹571', total: '₹6,852' }
+        ]
+      },
+      meal: {
+        sub: 'Longer plans, bigger daily earnings · 3 plans',
+        label: 'MEAL',
+        items: [
+          { name: 'Plan A', price: '₹1,249', days: '3 days', daily: '₹5,517', total: '₹16,553' },
+          { name: 'Plan B', price: '₹1,865', days: '2 days', daily: '₹4,877', total: '₹9,755' }
+        ]
+      },
+      feast: {
+        sub: 'Our top plans and rewards · 2 plans',
+        label: 'FEAST',
+        items: [
+          { name: 'Plan A', price: '₹1,999', days: '3 days', daily: '₹3,252', total: '₹9,756' },
+          { name: 'Plan B', price: '₹3,459', days: '1 days', daily: '₹14,796', total: '₹14,796' }
+        ]
+      }
+    };
+    function renderPlans(tier, btn) {
+      if (btn) {
+        document.querySelectorAll('.tier-tab').forEach(t => t.classList.remove('active'));
+        btn.classList.add('active');
+      }
+      const data = plansData[tier];
+      document.getElementById('plans-subtitle').textContent = data.sub;
+      document.getElementById('plans-container').innerHTML = data.items.map(p => `
+        <div class="plan-card">
+          <div class="plan-thumb">
+            <div class="plan-thumb-title">${data.label}WAY</div>
+            <div style="font-size:44px;text-align:center;">🥪🥤</div>
+          </div>
+          <div class="plan-info">
+            <div>
+              <div class="plan-top"><span class="plan-name">${p.name}</span><span class="plan-days">${p.days}</span></div>
+              <div class="plan-price">${p.price}</div>
+              <div class="plan-stats">
+                <div class="stat-pill"><small>DAILY</small><strong class="green">${p.daily}</strong></div>
+                <div class="stat-pill"><small>TOTAL</small><strong>${p.total}</strong></div>
+              </div>
+            </div>
+            <button class="btn-3d" style="padding:11px;font-size:14px;" onclick="buySubwayPlan('${p.name}', ${String(p.price).replace(/[^0-9]/g, '')}, ${String(p.daily).replace(/[^0-9]/g, '')}, ${String(p.days).replace(/[^0-9]/g, '')})">🛒 Buy now</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    renderPlans('snack');
+
+    // Sign Out
+    function signOutApp() {
+      try {
+        localStorage.removeItem('subway_current_tab');
+        localStorage.removeItem('subway_last_main_tab');
+        localStorage.removeItem('subway_logged_in');
+      } catch (e) {}
+      document.getElementById('bottom-nav').classList.remove('show');
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-auth').classList.add('active');
+      showToast('Signed out');
+    }
+
+    // Bank Account Sheet
+    function openBankSheet() { document.getElementById('bank-sheet-backdrop').classList.add('open'); }
+    function closeBankSheet() { document.getElementById('bank-sheet-backdrop').classList.remove('open'); }
+    function updateBankPreview() {
+      const holder = document.getElementById('bank-holder-input').value.trim() || 'Rsgha';
+      const num = document.getElementById('bank-num-input').value.replace(/\D/g, '');
+      const ifsc = (document.getElementById('bank-ifsc-input').value.trim() || 'XXXX0000000').toUpperCase();
+      document.getElementById('bc-preview-holder').textContent = holder;
+      document.getElementById('bc-preview-ifsc').textContent = ifsc;
+      const last4 = num.slice(-4).padStart(4, '0');
+      document.getElementById('bc-preview-num').textContent = num ? `•••• •••• ${last4}` : '•••• •••• 0000';
+    }
+    function saveBankAccount() {
+      const num = document.getElementById('bank-num-input').value.trim();
+      const ifsc = document.getElementById('bank-ifsc-input').value.trim().toUpperCase();
+      const bank = document.getElementById('bank-name-input').value.trim() || 'Bank Account';
+      if (num.length < 6 || !ifsc) {
+        showToast('Enter valid Account number & IFSC');
+        return;
+      }
+      const last4 = num.slice(-4);
+      document.getElementById('acc-bank-status').textContent = `${bank} ••${last4}`;
+      document.getElementById('settings-bank-card').innerHTML = `
+        <div class="add-plus" style="background:var(--green-dark);">✓</div>
+        <strong style="display:block;font-size:16px;">${bank} (•••• ${last4})</strong>
+        <span style="font-size:12.5px;color:var(--green-dark);font-weight:700;">IFSC: ${ifsc} · Tap to edit</span>`;
+      closeBankSheet();
+      showToast('Bank account saved!');
+    }
+    function promptUpi() {
+      const upi = prompt('Enter your UPI ID (e.g. name@ybl):');
+      if (upi && upi.includes('@')) {
+        document.getElementById('settings-upi-card').innerHTML = `
+          <div class="add-plus" style="background:var(--green-dark);">✓</div>
+          <strong style="display:block;font-size:16px;">${upi}</strong>
+          <span style="font-size:12.5px;color:var(--green-dark);font-weight:700;">UPI saved · Tap to edit</span>`;
+        showToast('UPI ID saved!');
+      }
+    }
+    function savePersonalDetails() {
+      const name = document.getElementById('profile-name-input').value.trim() || 'Rsgha';
+      document.querySelectorAll('.greet-name').forEach(el => el.textContent = name);
+      showToast('Details saved!');
+    }
+
+    // Flip & Win Logic
+    let flipsLeft = 2;
+    let flipBalance = 2;
+    const deckValues = [25, 50, 5, 2, 10, 'Try again', 15, 20, 100];
+    let flippedIdx = new Set();
+
+    function renderFlipGrid() {
+      const grid = document.getElementById('flip-grid');
+      if (!grid) return;
+      grid.innerHTML = deckValues.map((val, idx) => {
+        if (flippedIdx.has(idx)) {
+          const isMiss = val === 'Try again';
+          return `<div class="flip-card-tile revealed ${isMiss ? 'miss' : 'picked'}">
+            <small>${isMiss ? 'OOPS' : 'YOU WIN'}</small>
+            <strong>${isMiss ? 'Try again' : '₹' + val}</strong>
+            <span style="font-size:16px;">${isMiss ? '↻' : '🎁'}</span>
+          </div>`;
+        }
+        return `<div class="flip-card-tile" onclick="flipCard(${idx})"><div class="flip-star">★</div></div>`;
+      }).join('');
+    }
+    function flipCard(idx) {
+      if (flipsLeft <= 0 || flippedIdx.has(idx)) {
+        if (flipsLeft <= 0) showToast('No flips left today. Resets at midnight!');
+        return;
+      }
+      flipsLeft--;
+      flippedIdx.add(idx);
+      const reward = deckValues[idx];
+      if (typeof reward === 'number') flipBalance += reward;
+      document.getElementById('flips-left-num').textContent = flipsLeft;
+      document.getElementById('flips-left-label').textContent = flipsLeft === 1 ? 'flip left' : 'flips left';
+      document.getElementById('flips-left-sub').textContent = flipsLeft === 0 ? 'All flips used. New free flips at midnight.' : `${flipsLeft}/2 free today`;
+      document.getElementById('flip-withdrawable').textContent = '₹' + flipBalance;
+      document.getElementById('reward-amt-text').textContent = typeof reward === 'number' ? `+₹${reward}` : 'Try again';
+      document.getElementById('reward-new-bal').textContent = '₹' + flipBalance;
+      if (reward === 25) {
+        const dh = document.getElementById('dh-25');
+        if (dh && !dh.querySelector('.dh-check')) dh.insertAdjacentHTML('afterbegin', '<span class="dh-check">✓</span>');
+        document.getElementById('found-count-pill').textContent = '2 of 9 found';
+      }
+      renderFlipGrid();
+
+    // Restore active page on refresh (stay on same page instead of going back to registration)
+    (function restorePageOnRefresh() {
+      try {
+        const loggedIn = localStorage.getItem('subway_logged_in') === '1';
+        const savedTab = localStorage.getItem('subway_current_tab');
+        const savedMain = localStorage.getItem('subway_last_main_tab');
+        if (savedMain && mainTabs.includes(savedMain)) {
+          lastMainTab = savedMain;
+        }
+        if (loggedIn && savedTab && document.getElementById('screen-' + savedTab)) {
+          goTab(savedTab, false);
+        }
+      } catch (e) {}
+    })();
+
+      setTimeout(() => document.getElementById('flip-reward-modal').classList.add('open'), 250);
+    }
+    function closeFlipReward() {
+      document.getElementById('flip-reward-modal').classList.remove('open');
+    }
+    renderFlipGrid();
+
+    // Restore active page on refresh (stay on same page instead of going back to registration)
+    (function restorePageOnRefresh() {
+      try {
+        const loggedIn = localStorage.getItem('subway_logged_in') === '1';
+        const savedTab = localStorage.getItem('subway_current_tab');
+        const savedMain = localStorage.getItem('subway_last_main_tab');
+        if (savedMain && mainTabs.includes(savedMain)) {
+          lastMainTab = savedMain;
+        }
+        if (loggedIn && savedTab && document.getElementById('screen-' + savedTab)) {
+          goTab(savedTab, false);
+        }
+      } catch (e) {}
+    })();
+
+
+
+    // Apply Admin Branding (Logo, Site Name & Posters) live from localStorage
+    (function applyBrandingFromAdmin() {
+      try {
+        const cfg = JSON.parse(localStorage.getItem('subway_branding_config') || 'null');
+        if (!cfg) return;
+        if (cfg.siteName) {
+          document.title = cfg.siteName + ' — Smart Rewards';
+          const pillStrong = document.querySelector('.brand-pill strong');
+          if (pillStrong) pillStrong.textContent = cfg.siteName;
+        }
+        if (cfg.logoUrl) {
+          document.querySelectorAll('.logo-tile, .brand-badge').forEach(el => {
+            el.innerHTML = `<img src="${cfg.logoUrl}" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;" />`;
+            el.style.padding = '2px';
+            el.style.overflow = 'hidden';
+          });
+        }
+        if (cfg.authPosterUrl) {
+          const heroImg = document.querySelector('.auth-hero img');
+          if (heroImg) heroImg.src = cfg.authPosterUrl;
+        }
+        if (cfg.slide1Url) {
+          const s1 = document.querySelector('.carousel-slide.slide-1');
+          if (s1) {
+            s1.style.padding = '0';
+            s1.innerHTML = `<img src="${cfg.slide1Url}" alt="Banner 1" style="width:100%;height:100%;object-fit:cover;" />`;
+          }
+        }
+        if (cfg.slide2Url) {
+          const s2 = document.querySelector('.carousel-slide.slide-2');
+          if (s2) {
+            s2.style.padding = '0';
+            s2.innerHTML = `<img src="${cfg.slide2Url}" alt="Banner 2" style="width:100%;height:100%;object-fit:cover;" />`;
+          }
+        }
+      } catch (e) {}
+    })();
+
+
+    // Sync logged-in user balance (Recharge, Active, Income) & Block status from Admin Panel
+    (function syncUserFromAdmin() {
+      try {
+        const list = JSON.parse(localStorage.getItem('subway_users_data') || '[]');
+        if (!Array.isArray(list) || !list.length) return;
+        const user = list.find(u => u.id === 'SUB-1001') || list[0];
+        if (!user) return;
+        if (user.status === 'Blocked') {
+          showToast('Your account is blocked by Admin');
+        }
+        const walletTotal = Number(user.rechargeBal || 0);
+        const withdrawable = Number(user.activeBal || 0);
+        const inPlans = Number(user.incomeBal || 0);
+        const donutVal = document.querySelector('.donut-inner strong');
+        if (donutVal) donutVal.textContent = '₹' + walletTotal.toLocaleString('en-IN');
+        const balRows = document.querySelectorAll('.bal-row strong');
+        if (balRows.length >= 3) {
+          balRows[0].textContent = '₹' + walletTotal.toLocaleString('en-IN');
+          balRows[1].textContent = '₹' + withdrawable.toLocaleString('en-IN');
+          balRows[2].textContent = '₹' + inPlans.toLocaleString('en-IN');
+        }
+        const flipBal = document.getElementById('flip-withdrawable');
+        if (flipBal && withdrawable > 0) flipBal.textContent = '₹' + withdrawable.toLocaleString('en-IN');
+      } catch (e) {}
+    })();
+
+
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDuAdVkztuzRFheA5sCk8lPwTyA7YNqM4s",
+      authDomain: "subbuy-2cd38.firebaseapp.com",
+      databaseURL: "https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "subbuy-2cd38",
+      storageBucket: "subbuy-2cd38.firebasestorage.app",
+      messagingSenderId: "557322879850",
+      appId: "1:557322879850:web:73950e5449f1d705949b13",
+      measurementId: "G-20E13QQMZN"
+    };
+    window.SUBBUY_FIREBASE_CONFIG = FIREBASE_CONFIG;
+
+    // Wire Subway Deposit CTA to WatchPay /api/create-order + Firebase pending record
+    (function wireSubwayWatchPayDeposit() {
+      const origSubmit = window.submitDeposit;
+      window.submitDeposit = async function() {
+        const amt = Number(document.getElementById('deposit-amount')?.value || 0);
+        if (!Number.isFinite(amt) || amt < 439) {
+          showToast('Minimum deposit is ₹439');
+          return;
+        }
+        const cta = document.getElementById('deposit-cta');
+        const origText = cta ? cta.textContent : '';
+        if (cta) { cta.classList.add('disabled'); cta.textContent = 'Creating order...'; }
+        const phone = (localStorage.getItem('solar_app_session_v1') || '3123123123').replace(/\D/g, '') || '3123123123';
+        const orderId = `SP_${phone}_${Date.now()}`;
+        const dbUrl = 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+        try {
+          await fetch(`${dbUrl}/recharges/${encodeURIComponent(orderId)}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: orderId,
+              orderId,
+              phone,
+              user: phone,
+              amount: amt,
+              utr: 'WatchPay',
+              date: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true }),
+              status: 'Pending'
+            })
+          });
+        } catch (_) {}
+        try {
+          const res = await fetch('/api/create-order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount: amt, phone, orderId })
+          });
+          const data = await res.json();
+          const redirectUrl = data.payUrl || data.payInfo || data.url;
+          if (res.ok && redirectUrl) {
+            window.location.href = redirectUrl;
+            return;
+          }
+          showToast(data.tradeMsg || data.respMsg || data.error || 'Payment link pending');
+        } catch (err) {
+          if (typeof origSubmit === 'function') origSubmit();
+          else showToast('Network error: ' + err.message);
+        } finally {
+          if (cta) { cta.classList.remove('disabled'); cta.textContent = origText || `Pay ₹${amt.toLocaleString('en-IN')}`; }
+        }
+      };
+    })();
+
+
+    // Wire Plan Buy Now button to /api/buy-plan (auto balance deduct + upline product commission)
+    window.buySubwayPlan = async function(planName, price, daily, days) {
+      const phone = (localStorage.getItem('solar_app_session_v1') || localStorage.getItem('subway_user_phone') || '3123123123').replace(/\D/g, '') || '3123123123';
+      showToast(`Activating ${planName}...`);
+      try {
+        const res = await fetch('/api/buy-plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone, planName, price: Number(price), daily: Number(daily), days: Number(days) })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          showToast(`${planName} activated! Daily income at 12:00 AM.`);
+          if (typeof data.rechargeBalance !== 'undefined') {
+            try { localStorage.setItem('subway_wallet_bal', String(data.rechargeBalance)); } catch (_) {}
+          }
+          return;
+        }
+        showToast(data.error || 'Purchase failed');
+      } catch (err) {
+        showToast('Network error: ' + err.message);
+      }
+    };
+
+  </script>
+</body>
+</html>
