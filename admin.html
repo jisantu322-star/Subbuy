@@ -926,15 +926,17 @@
         <div class="card">
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Name</th><th>Merchant ID</th><th>API Key</th><th>Min Amount</th><th>Active</th></tr></thead>
-              <tbody>
+              <thead><tr><th>Name</th><th>Merchant ID</th><th>API Key</th><th>Min Amount</th><th>Active</th><th>Action</th></tr></thead>
+              <tbody id="gw-tbody">
                 <tr>
-                  <td><strong>WatchPay</strong></td><td>Not set</td><td>Not set</td><td>₹439</td>
-                  <td><label class="switch"><input type="checkbox" onchange="showToast('WatchPay toggled')"/><span class="slider"></span></label></td>
+                  <td><strong>WatchPay</strong></td><td id="gw-wp-mid">Not set</td><td id="gw-wp-key">Not set</td><td id="gw-wp-min">₹439</td>
+                  <td><label class="switch"><input id="gw-wp-enabled" type="checkbox" onchange="toggleGatewayLive('watchpay', this.checked)"/><span class="slider"></span></label></td>
+                  <td><button class="btn-outline" onclick="openGatewayEditModal('watchpay', 'WatchPay')">Edit</button></td>
                 </tr>
                 <tr>
-                  <td><strong>PP Pay</strong></td><td>Not set</td><td>Not set</td><td>₹439</td>
-                  <td><label class="switch"><input type="checkbox" checked onchange="showToast('PP Pay toggled')"/><span class="slider"></span></label></td>
+                  <td><strong>PP Pay</strong></td><td id="gw-pp-mid">Not set</td><td id="gw-pp-key">Not set</td><td id="gw-pp-min">₹439</td>
+                  <td><label class="switch"><input id="gw-pp-enabled" type="checkbox" checked onchange="toggleGatewayLive('pppay', this.checked)"/><span class="slider"></span></label></td>
+                  <td><button class="btn-outline" onclick="openGatewayEditModal('pppay', 'PP Pay')">Edit</button></td>
                 </tr>
               </tbody>
             </table>
@@ -1028,7 +1030,7 @@
         <div class="card">
           <h3 style="margin-bottom:12px;">💳 Recharge & Withdrawal Settings</h3>
           <div class="form-grid">
-            <div><label>Minimum Deposit (₹)</label><input type="number" value="439" /></div>
+            <div><label>Minimum Deposit (₹)</label><input id="settings-min-deposit" type="number" min="1" value="439" /></div>
             <div><label>Minimum Withdrawal (₹)</label><input type="number" value="190" /></div>
             <div><label>Withdrawal Fee (%)</label><input type="number" value="10" /></div>
             <div><label>Withdrawal Status</label><select><option selected>Enabled</option><option>Disabled</option></select></div>
@@ -1169,6 +1171,34 @@
         <input id="prod-img-input" placeholder="https://..." />
       </div>
       <button class="btn-green" style="width:100%;padding:11px;margin-top:4px;" onclick="saveNewProductFromModal()">Save Product</button>
+    </div>
+  </div>
+
+  <!-- EDIT GATEWAY MODAL -->
+  <div class="admin-modal-backdrop" id="edit-gateway-modal" onclick="if(event.target===this) closeGatewayEditModal()">
+    <div class="admin-modal">
+      <div class="admin-modal-head">
+        <h3 id="edit-gw-title">Edit Gateway</h3>
+        <button class="modal-close-btn" onclick="closeGatewayEditModal()">✕</button>
+      </div>
+      <input type="hidden" id="edit-gw-key" />
+      <div style="margin-bottom:12px;">
+        <label>Merchant ID</label>
+        <input id="edit-gw-merchant" type="text" placeholder="Not set" />
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>API Key</label>
+        <input id="edit-gw-apikey" type="text" placeholder="Not set" />
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Minimum Recharge / Deposit (₹)</label>
+        <input id="edit-gw-min" type="number" min="1" value="439" />
+      </div>
+      <div style="margin-bottom:16px;display:flex;align-items:center;gap:10px;">
+        <label class="switch" style="margin:0;"><input id="edit-gw-enabled" type="checkbox" /><span class="slider"></span></label>
+        <span style="font-size:13px;font-weight:600;">Gateway Active</span>
+      </div>
+      <button class="btn-green" style="width:100%;padding:11px;" onclick="saveGatewayEditLive()">Save & Sync Live</button>
     </div>
   </div>
 
@@ -2162,6 +2192,128 @@
         });
       }
     };
+
+
+    // ===== GATEWAY EDIT & LIVE MINIMUM RECHARGE SYNC =====
+    window.ADMIN_GATEWAYS = {
+      watchpay: { merchantId: '', apiKey: '', minAmount: 439, enabled: false },
+      pppay: { merchantId: '', apiKey: '', minAmount: 439, enabled: true }
+    };
+
+    function renderGatewaysUI() {
+      const wp = window.ADMIN_GATEWAYS.watchpay || {};
+      const pp = window.ADMIN_GATEWAYS.pppay || {};
+
+      const wpMin = Math.max(1, Number(wp.minAmount || 439));
+      const ppMin = Math.max(1, Number(pp.minAmount || 439));
+
+      const el = (id) => document.getElementById(id);
+      if (el('gw-wp-mid')) el('gw-wp-mid').textContent = wp.merchantId ? wp.merchantId : 'Not set';
+      if (el('gw-wp-key')) el('gw-wp-key').textContent = wp.apiKey ? '••••••••' : 'Not set';
+      if (el('gw-wp-min')) el('gw-wp-min').textContent = '₹' + wpMin.toLocaleString('en-IN');
+      if (el('gw-wp-enabled')) el('gw-wp-enabled').checked = wp.enabled === true;
+
+      if (el('gw-pp-mid')) el('gw-pp-mid').textContent = pp.merchantId ? pp.merchantId : 'Not set';
+      if (el('gw-pp-key')) el('gw-pp-key').textContent = pp.apiKey ? '••••••••' : 'Not set';
+      if (el('gw-pp-min')) el('gw-pp-min').textContent = '₹' + ppMin.toLocaleString('en-IN');
+      if (el('gw-pp-enabled')) el('gw-pp-enabled').checked = pp.enabled !== false;
+
+      const activeMin = (wp.enabled === true) ? wpMin : ((pp.enabled !== false) ? ppMin : wpMin);
+      if (el('settings-min-deposit') && document.activeElement !== el('settings-min-deposit')) {
+        el('settings-min-deposit').value = String(activeMin);
+      }
+    }
+
+    window.openGatewayEditModal = function(key, label) {
+      const d = window.ADMIN_GATEWAYS[key] || {};
+      document.getElementById('edit-gw-key').value = key;
+      document.getElementById('edit-gw-title').textContent = `Edit ${label}`;
+      document.getElementById('edit-gw-merchant').value = d.merchantId || '';
+      document.getElementById('edit-gw-apikey').value = d.apiKey || '';
+      document.getElementById('edit-gw-min').value = Math.max(1, Number(d.minAmount || 439));
+      document.getElementById('edit-gw-enabled').checked = key === 'watchpay' ? (d.enabled === true) : (d.enabled !== false);
+      document.getElementById('edit-gateway-modal').classList.add('open');
+    };
+
+    window.closeGatewayEditModal = function() {
+      document.getElementById('edit-gateway-modal')?.classList.remove('open');
+    };
+
+    function pingLiveWebsiteRefresh() {
+      try {
+        const bc = new BroadcastChannel('subway_live_sync_v1');
+        bc.postMessage({ type: 'refresh', at: Date.now() });
+        bc.close();
+      } catch (_) {}
+    }
+
+    window.saveGatewayEditLive = async function() {
+      const key = document.getElementById('edit-gw-key').value;
+      if (!key) return;
+      const minAmount = Math.max(1, Number(document.getElementById('edit-gw-min').value || 439));
+      const payload = {
+        merchantId: (document.getElementById('edit-gw-merchant').value || '').trim(),
+        apiKey: (document.getElementById('edit-gw-apikey').value || '').trim(),
+        minAmount,
+        enabled: !!document.getElementById('edit-gw-enabled').checked,
+        updatedAt: new Date().toISOString()
+      };
+      await dbPatch(`gateways/${key}`, payload);
+      await dbPatch('settings/general', { minDeposit: minAmount, updatedAt: new Date().toISOString() });
+      window.ADMIN_GATEWAYS[key] = Object.assign({}, window.ADMIN_GATEWAYS[key], payload);
+      renderGatewaysUI();
+      closeGatewayEditModal();
+      pingLiveWebsiteRefresh();
+      showToast(`Min recharge ₹${minAmount} saved & synced live!`);
+    };
+
+    window.toggleGatewayLive = async function(key, enabled) {
+      await dbPatch(`gateways/${key}`, { enabled: !!enabled, updatedAt: new Date().toISOString() });
+      window.ADMIN_GATEWAYS[key] = Object.assign({}, window.ADMIN_GATEWAYS[key], { enabled: !!enabled });
+      renderGatewaysUI();
+      pingLiveWebsiteRefresh();
+      showToast(`${key === 'watchpay' ? 'WatchPay' : 'PP Pay'} ${enabled ? 'Enabled' : 'Disabled'} live!`);
+    };
+
+    // Wire Settings -> Update Payment Settings button to save minimum deposit live
+    const paySetBtn = document.querySelector('#page-settings button[onclick*="Payment settings updated"]');
+    if (paySetBtn) {
+      paySetBtn.onclick = async function() {
+        const card = paySetBtn.closest('.card');
+        const inputs = card ? card.querySelectorAll('input, select') : [];
+        const minDeposit = Math.max(1, Number(document.getElementById('settings-min-deposit')?.value || inputs[0]?.value || 439));
+        const minWithdraw = Math.max(1, Number(inputs[1]?.value || 190));
+        const withdrawFee = Number(inputs[2]?.value || 10);
+        const withdrawStatus = inputs[3]?.value || 'Enabled';
+        await dbPatch('settings/general', { minDeposit, minWithdraw, withdrawFee, withdrawStatus, updatedAt: new Date().toISOString() });
+        await dbPatch('gateways/watchpay', { minAmount: minDeposit, updatedAt: new Date().toISOString() });
+        await dbPatch('gateways/pppay', { minAmount: minDeposit, updatedAt: new Date().toISOString() });
+        window.ADMIN_GATEWAYS.watchpay.minAmount = minDeposit;
+        window.ADMIN_GATEWAYS.pppay.minAmount = minDeposit;
+        renderGatewaysUI();
+        pingLiveWebsiteRefresh();
+        showToast(`Minimum deposit ₹${minDeposit} synced live!`);
+      };
+    }
+
+    const _origSyncAdminGw = window.syncAdminFromFirebase;
+    window.syncAdminFromFirebase = async function() {
+      if (typeof _origSyncAdminGw === 'function') await _origSyncAdminGw();
+      const [wp, pp, gen] = await Promise.all([
+        dbGet('gateways/watchpay'),
+        dbGet('gateways/pppay'),
+        dbGet('settings/general')
+      ]);
+      if (wp && typeof wp === 'object') window.ADMIN_GATEWAYS.watchpay = Object.assign({}, window.ADMIN_GATEWAYS.watchpay, wp);
+      if (pp && typeof pp === 'object') window.ADMIN_GATEWAYS.pppay = Object.assign({}, window.ADMIN_GATEWAYS.pppay, pp);
+      if (gen && Number(gen.minDeposit) > 0) {
+        if (!wp || !wp.minAmount) window.ADMIN_GATEWAYS.watchpay.minAmount = Number(gen.minDeposit);
+        if (!pp || !pp.minAmount) window.ADMIN_GATEWAYS.pppay.minAmount = Number(gen.minDeposit);
+      }
+      renderGatewaysUI();
+    };
+
+    setTimeout(() => { if (typeof syncAdminFromFirebase === 'function') syncAdminFromFirebase(); }, 300);
 
   </script>
 </body>
