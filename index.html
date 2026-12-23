@@ -4789,6 +4789,201 @@
       restoreWithdrawalsFromFirebase();
     })();
 
+
+    // ===== HISTORY SCREEN SYNC (ALL + DEPOSITS + WITHDRAWALS + PLANS + EARNINGS) =====
+    (function wireHistoryScreenSync() {
+      const DB = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL)
+        || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+      let currentHistoryFilter = 'all';
+      let cachedWithdrawals = [];
+      let cachedRecharges = [];
+      let cachedPlans = [];
+
+      function getHistPhone() {
+        try {
+          const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+          return String(
+            authUser?.phone ||
+            localStorage.getItem('subway_auth_phone') ||
+            localStorage.getItem('solar_app_session_v1') ||
+            localStorage.getItem('subway_user_phone') ||
+            '3123123123'
+          ).replace(/\D/g, '') || '3123123123';
+        } catch (_) {
+          return '3123123123';
+        }
+      }
+
+      function readLocalWd(phone) {
+        try {
+          const all = JSON.parse(localStorage.getItem('subway_withdrawals_v1') || '{}');
+          return Array.isArray(all[phone]) ? all[phone] : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function readLocalPlans(phone) {
+        try {
+          const all = JSON.parse(localStorage.getItem('subway_my_plans_v1') || '{}');
+          return Array.isArray(all[phone]) ? all[phone] : [];
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function formatMoneyShort(n) {
+        return '₹' + Number(n || 0).toLocaleString('en-IN');
+      }
+
+      function renderHistoryItems() {
+        const sec = document.getElementById('screen-history');
+        if (!sec) return;
+        const phone = getHistPhone();
+
+        const localWd = readLocalWd(phone);
+        const wdMap = new Map();
+        [...cachedWithdrawals, ...localWd].forEach((w, i) => {
+          if (!w || typeof w !== 'object') return;
+          const id = String(w.id || w.orderId || `wd_${i}`);
+          if (!wdMap.has(id)) wdMap.set(id, w);
+        });
+        const withdrawals = Array.from(wdMap.values());
+
+        const recharges = cachedRecharges.filter(r => r && typeof r === 'object');
+
+        const localPlans = readLocalPlans(phone);
+        const planMap = new Map();
+        [...cachedPlans, ...localPlans].forEach((p, i) => {
+          if (!p || typeof p !== 'object') return;
+          const id = String(p.id || p.orderId || `${p.planName || p.name || 'plan'}_${i}`);
+          if (!planMap.has(id)) planMap.set(id, p);
+        });
+        const plans = Array.from(planMap.values());
+
+        const moneyIn = recharges
+          .filter(r => ['paid', 'approved', 'completed', 'success'].includes(String(r.status || '').toLowerCase()))
+          .reduce((s, r) => s + Number(r.amount || 0), 0);
+        const moneyOut = withdrawals
+          .filter(w => String(w.status || 'Pending').toLowerCase() !== 'rejected')
+          .reduce((s, w) => s + Number(w.amount || 0), 0);
+
+        const stats = sec.querySelectorAll('.month-stat div div');
+        if (stats[0]) stats[0].textContent = formatMoneyShort(moneyIn);
+        if (stats[1]) stats[1].textContent = formatMoneyShort(moneyOut);
+
+        const items = [];
+        recharges.forEach(r => {
+          items.push({
+            type: 'deposits',
+            ts: Number(String(r.id || '').replace(/\D/g, '').slice(-13)) || 0,
+            html: `
+              <div class="myplan-card" style="margin-bottom:12px;">
+                <div class="myplan-top">
+                  <span class="myplan-name">Deposit · ${formatMoneyShort(r.amount)}</span>
+                  <span class="myplan-badge">${String(r.status || 'Pending')}</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);">${r.utr || 'UPI'} · ${r.date || ''}</div>
+              </div>`
+          });
+        });
+
+        withdrawals.forEach(w => {
+          const cardHtml = typeof build3dWithdrawalCard === 'function'
+            ? build3dWithdrawalCard(w, false)
+            : `<div class="myplan-card" style="margin-bottom:12px;"><strong>Withdraw · ${formatMoneyShort(w.amount)}</strong></div>`;
+          items.push({
+            type: 'withdrawals',
+            ts: Number(String(w.id || '').replace(/\D/g, '').slice(-13)) || 0,
+            html: cardHtml
+          });
+        });
+
+        plans.forEach(p => {
+          items.push({
+            type: 'plans',
+            ts: Number(String(p.id || '').replace(/\D/g, '').slice(-13)) || 0,
+            html: `
+              <div class="myplan-card" style="margin-bottom:12px;">
+                <div class="myplan-top">
+                  <span class="myplan-name">${p.planName || p.name || 'Plan'}</span>
+                  <span class="myplan-badge">Active</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);">Price: ${formatMoneyShort(p.price)} · Daily: ${formatMoneyShort(p.daily)} · ${p.boughtAt || p.date || ''}</div>
+              </div>`
+          });
+        });
+
+        items.sort((a, b) => b.ts - a.ts);
+
+        const filtered = currentHistoryFilter === 'all'
+          ? items
+          : items.filter(it => it.type === currentHistoryFilter);
+
+        const emptyCard = sec.querySelector('.empty-card');
+        let listWrap = document.getElementById('history-items-list');
+        if (!listWrap && emptyCard) {
+          listWrap = document.createElement('div');
+          listWrap.id = 'history-items-list';
+          emptyCard.parentNode.insertBefore(listWrap, emptyCard);
+        }
+        if (!listWrap || !emptyCard) return;
+
+        if (!filtered.length) {
+          listWrap.innerHTML = '';
+          emptyCard.style.display = 'block';
+        } else {
+          emptyCard.style.display = 'none';
+          listWrap.innerHTML = filtered.map(it => it.html).join('');
+        }
+      }
+
+      window.filterHistory = function(btn) {
+        if (btn) {
+          btn.parentElement.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          const lbl = String(btn.textContent || 'All').trim().toLowerCase();
+          currentHistoryFilter = lbl === 'earnings' ? 'plans' : lbl;
+        }
+        renderHistoryItems();
+      };
+
+      async function refreshHistoryFromFirebase() {
+        const phone = getHistPhone();
+        renderHistoryItems();
+        try {
+          const [wdObj, rcObj, uObj] = await Promise.all([
+            fetch(`${DB}/withdrawals.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`${DB}/recharges.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`${DB}/users/${encodeURIComponent(phone)}.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+          ]);
+          if (wdObj && typeof wdObj === 'object') {
+            cachedWithdrawals = Object.values(wdObj).filter(w => w && String(w.phone || w.user || '').replace(/\D/g, '') === phone);
+          }
+          if (rcObj && typeof rcObj === 'object') {
+            cachedRecharges = Object.values(rcObj).filter(r => r && String(r.phone || r.user || '').replace(/\D/g, '') === phone);
+          }
+          if (uObj && typeof uObj === 'object' && uObj.plans && typeof uObj.plans === 'object') {
+            cachedPlans = Object.values(uObj.plans).filter(p => p && typeof p === 'object');
+          }
+          renderHistoryItems();
+        } catch (_) {}
+      }
+
+      const origGoTab = window.goTab;
+      if (typeof origGoTab === 'function') {
+        window.goTab = function(tab, save = true) {
+          origGoTab(tab, save);
+          if (tab === 'history') {
+            refreshHistoryFromFirebase();
+          }
+        };
+      }
+
+      refreshHistoryFromFirebase();
+    })();
+
   </script>
 </body>
 </html>
