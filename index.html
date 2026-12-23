@@ -1546,6 +1546,51 @@
     .myplan-cell strong { font-size: 13.5px; font-weight: 800; color: var(--text); }
     .myplan-cell strong.green { color: var(--green); }
 
+  
+    .confirm-sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.48);
+      backdrop-filter: blur(4px); display: none; align-items: flex-end;
+      justify-content: center; z-index: 320;
+    }
+    .confirm-sheet-backdrop.open { display: flex; }
+    .confirm-sheet {
+      width: 100%; max-width: 440px; background: #fbfbf9;
+      border-radius: 28px 28px 0 0; padding: 18px 18px 24px;
+      box-shadow: 0 -10px 40px rgba(0,0,0,0.24);
+      animation: slideUp 0.24s ease;
+    }
+    .cs-plan-card {
+      background: #ffffff; border-radius: 20px; padding: 12px;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: var(--shadow-card); margin-bottom: 14px;
+    }
+    .cs-thumb {
+      width: 78px; height: 78px; border-radius: 16px;
+      background: linear-gradient(160deg, #0b4d18, #06280c);
+      color: #f8d208; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; font-weight: 900;
+      font-size: 11px; flex-shrink: 0;
+    }
+    .cs-payout-box {
+      background: #eef8ef; border: 1.5px solid #c7e8cb;
+      border-radius: 18px; padding: 14px 16px; margin-bottom: 14px;
+    }
+    .cs-bal-row {
+      background: #ffffff; border-radius: 16px; padding: 14px 16px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: var(--shadow-card); margin-bottom: 12px;
+      font-size: 14.5px; font-weight: 700;
+    }
+    .cs-note {
+      background: var(--cream); border-radius: 14px; padding: 12px 14px;
+      font-size: 12.5px; line-height: 1.45; color: #3d463e;
+      margin-bottom: 14px; font-weight: 600;
+    }
+    .btn-3d.warn {
+      background: linear-gradient(180deg, #e79d00 0%, #c47e00 100%);
+      box-shadow: 0 5px 0 #7e4e00, 0 10px 20px rgba(196, 126, 0, 0.25);
+    }
+
   </style>
 </head>
 <body>
@@ -2409,6 +2454,37 @@
     <button class="flip-fab" onclick="goTab('flip')"><span>🃏</span>Flip</button>
   </div>
 
+
+  <!-- ========== CONFIRM PURCHASE BOTTOM SHEET ========== -->
+  <div id="confirm-purchase-backdrop" class="confirm-sheet-backdrop" onclick="if(event.target===this) closeConfirmPurchaseSheet()">
+    <div class="confirm-sheet">
+      <div class="sheet-head">
+        <h2 style="font-size:21px;font-weight:800;">Confirm purchase</h2>
+        <button class="sheet-close" onclick="closeConfirmPurchaseSheet()">✕</button>
+      </div>
+      <div class="cs-plan-card">
+        <div class="cs-thumb" id="cs-thumb">🥪🥤<span id="cs-tier-tag" style="margin-top:4px;font-size:9.5px;">PLAN</span></div>
+        <div style="flex:1;min-width:0;">
+          <div id="cs-plan-name" style="font-size:17px;font-weight:800;">Plan A</div>
+          <div id="cs-plan-days" style="font-size:12.5px;color:var(--muted);font-weight:600;">3 days</div>
+        </div>
+        <div id="cs-plan-price" style="font-size:22px;font-weight:900;color:var(--text);">₹1,249</div>
+      </div>
+      <div class="cs-payout-box">
+        <div id="cs-daily-line" style="font-size:18px;font-weight:900;color:var(--green-dark);">+₹5,517 every day</div>
+        <div id="cs-total-line" style="font-size:12.5px;color:#2c5631;margin-top:4px;line-height:1.4;">₹16,553 in total, added to your withdrawal balance every night at 12:00 AM.</div>
+      </div>
+      <div class="cs-bal-row">
+        <span style="color:var(--muted);">Deposit balance</span>
+        <strong id="cs-deposit-bal" style="font-size:16px;font-weight:900;">₹0</strong>
+      </div>
+      <div class="cs-note" id="cs-earnings-note">
+        Your earnings (<span id="cs-earn-bal">₹0</span>) can be withdrawn but can't buy plans. Plans are bought with deposited money only.
+      </div>
+      <button id="cs-action-btn" class="btn-3d warn" onclick="handleConfirmSheetAction()">Confirm purchase</button>
+    </div>
+  </div>
+
   <script>
     // Splash
     setTimeout(() => {
@@ -3088,75 +3164,51 @@
     })();
 
 
-    // Wire Plan Buy Now button: check recharge balance first; if insufficient, show toast + redirect to Deposit with plan price prefilled
-    window.prepareDepositForPlan = function(amount, planName) {
-      const amt = Math.max(0, Number(amount || 0));
-      const amtInput = document.getElementById('deposit-amount');
-      if (amtInput) {
-        amtInput.value = amt > 0 ? String(amt) : '';
-        const box = amtInput.closest('.field-box');
-        if (box) box.classList.toggle('has-value', amt > 0);
-      }
-      const presets = document.querySelectorAll('#screen-deposit .preset-btn');
-      presets.forEach(btn => {
-        const txt = String(btn.textContent || '').replace(/[^0-9]/g, '');
-        btn.classList.toggle('active', Number(txt) === amt);
-      });
-      if (typeof onDepositInput === 'function') onDepositInput(amt);
-      const cta = document.getElementById('deposit-cta');
-      if (cta && amt >= 439) {
-        cta.classList.remove('disabled');
-        cta.textContent = `Pay ₹${amt.toLocaleString('en-IN')}`;
-      }
-      if (planName) {
-        try { localStorage.setItem('subway_pending_plan_buy', JSON.stringify({ planName, price: amt })); } catch (_) {}
-      }
+    // Confirm purchase bottom sheet flow: Buy now when recharge balance >= price, else Low deposit balance · Deposit
+    window.__PENDING_CONFIRM_PLAN = null;
+
+    window.closeConfirmPurchaseSheet = function() {
+      const el = document.getElementById('confirm-purchase-backdrop');
+      if (el) el.classList.remove('open');
     };
 
-    window.buySubwayPlan = async function(planName, price, daily, days) {
+    window.executeSubwayPlanPurchase = async function(planName, price, daily, days) {
       const phone = (localStorage.getItem('solar_app_session_v1') || localStorage.getItem('subway_user_phone') || '3123123123').replace(/\D/g, '') || '3123123123';
       const planPrice = Number(price || 0);
-      const dbUrl = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL) || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
-
-      // Check latest recharge balance from Firebase (fallback to local UI/storage)
-      let currentRechargeBal = 0;
-      try {
-        const uRes = await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}.json`);
-        if (uRes.ok) {
-          const remoteUser = await uRes.json();
-          if (remoteUser && typeof remoteUser === 'object') {
-            currentRechargeBal = Number(remoteUser.rechargeBalance ?? remoteUser.balance ?? 0);
-          }
-        }
-      } catch (_) {}
-
-      if (!currentRechargeBal) {
-        try {
-          const walletText = document.querySelector('#screen-account .bal-row strong')?.textContent || '0';
-          currentRechargeBal = Number(String(walletText).replace(/[^0-9.]/g, '')) || 0;
-        } catch (_) {}
-      }
-
-      if (planPrice > 0 && currentRechargeBal < planPrice) {
-        showToast('Insufficient balance');
-        if (typeof goTab === 'function') goTab('deposit');
-        setTimeout(() => prepareDepositForPlan(planPrice, planName), 60);
-        return;
-      }
+      const planDaily = Number(daily || 0);
+      const planDays = Math.max(1, Number(days || 1));
 
       showToast(`Activating ${planName}...`);
       try {
         const res = await fetch('/api/buy-plan', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ phone, planName, price: planPrice, daily: Number(daily), days: Number(days) })
+          body: JSON.stringify({ phone, planName, price: planPrice, daily: planDaily, days: planDays })
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
+          const planRecord = {
+            id: 'plan_' + Date.now(),
+            planName,
+            price: planPrice,
+            daily: planDaily,
+            days: planDays,
+            remainingDays: planDays,
+            earnedSoFar: 0,
+            boughtAt: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: true })
+          };
+          if (typeof saveLocalMyPlan === 'function') saveLocalMyPlan(phone, planRecord);
+          try {
+            const dbUrl = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL) || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+            await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}/plans/${encodeURIComponent(planRecord.id)}.json`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(planRecord)
+            }).catch(() => {});
+          } catch (_) {}
           showToast(`${planName} activated! Daily income at 12:00 AM.`);
-          if (typeof data.rechargeBalance !== 'undefined') {
-            try { localStorage.setItem('subway_wallet_bal', String(data.rechargeBalance)); } catch (_) {}
-          }
+          if (typeof renderMyPlans === 'function') renderMyPlans(window.__SUBWAY_REMOTE_USER || null);
+          if (typeof syncSubwayFromFirebase === 'function') syncSubwayFromFirebase();
           return;
         }
         const errMsg = String(data.error || data.message || 'Purchase failed');
@@ -3170,6 +3222,86 @@
       } catch (err) {
         showToast('Network error: ' + err.message);
       }
+    };
+
+    window.handleConfirmSheetAction = async function() {
+      const pending = window.__PENDING_CONFIRM_PLAN;
+      closeConfirmPurchaseSheet();
+      if (!pending) return;
+      if (pending.hasEnoughBalance) {
+        await executeSubwayPlanPurchase(pending.planName, pending.price, pending.daily, pending.days);
+      } else {
+        showToast('Insufficient balance');
+        if (typeof goTab === 'function') goTab('deposit');
+        setTimeout(() => prepareDepositForPlan(pending.price, pending.planName), 60);
+      }
+    };
+
+    window.buySubwayPlan = async function(planName, price, daily, days) {
+      const phone = (localStorage.getItem('solar_app_session_v1') || localStorage.getItem('subway_user_phone') || '3123123123').replace(/\D/g, '') || '3123123123';
+      const planPrice = Number(price || 0);
+      const planDaily = Number(daily || 0);
+      const planDays = Math.max(1, Number(days || 1));
+      const dbUrl = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL) || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+      let currentRechargeBal = 0;
+      let earningsBal = 0;
+      try {
+        const uRes = await fetch(`${dbUrl}/users/${encodeURIComponent(phone)}.json`);
+        if (uRes.ok) {
+          const remoteUser = await uRes.json();
+          if (remoteUser && typeof remoteUser === 'object') {
+            window.__SUBWAY_REMOTE_USER = remoteUser;
+            currentRechargeBal = Number(remoteUser.rechargeBalance ?? 0);
+            earningsBal = Number(remoteUser.balance ?? 0);
+          }
+        }
+      } catch (_) {}
+
+      if (!currentRechargeBal) {
+        try {
+          const balRows = document.querySelectorAll('#screen-account .bal-row strong');
+          if (balRows[0]) currentRechargeBal = Number(String(balRows[0].textContent || '0').replace(/[^0-9.]/g, '')) || 0;
+          if (!earningsBal && balRows[1]) earningsBal = Number(String(balRows[1].textContent || '0').replace(/[^0-9.]/g, '')) || 0;
+        } catch (_) {}
+      }
+
+      const hasEnoughBalance = currentRechargeBal >= planPrice;
+      window.__PENDING_CONFIRM_PLAN = {
+        planName, price: planPrice, daily: planDaily, days: planDays, hasEnoughBalance
+      };
+
+      const activeTab = document.querySelector('#screen-plans .tier-tab.active strong')?.textContent || 'PLAN';
+      const tierTag = document.getElementById('cs-tier-tag');
+      if (tierTag) tierTag.textContent = String(activeTab).toUpperCase() + 'WAY';
+      const nameEl = document.getElementById('cs-plan-name');
+      if (nameEl) nameEl.textContent = planName;
+      const daysEl = document.getElementById('cs-plan-days');
+      if (daysEl) daysEl.textContent = `${planDays} days`;
+      const priceEl = document.getElementById('cs-plan-price');
+      if (priceEl) priceEl.textContent = '₹' + planPrice.toLocaleString('en-IN');
+      const dailyEl = document.getElementById('cs-daily-line');
+      if (dailyEl) dailyEl.textContent = `+₹${planDaily.toLocaleString('en-IN')} every day`;
+      const totalEl = document.getElementById('cs-total-line');
+      if (totalEl) totalEl.textContent = `₹${(planDaily * planDays).toLocaleString('en-IN')} in total, added to your withdrawal balance every night at 12:00 AM for ${planDays} days.`;
+      const depEl = document.getElementById('cs-deposit-bal');
+      if (depEl) depEl.textContent = '₹' + currentRechargeBal.toLocaleString('en-IN');
+      const earnEl = document.getElementById('cs-earn-bal');
+      if (earnEl) earnEl.textContent = '₹' + earningsBal.toLocaleString('en-IN');
+
+      const actionBtn = document.getElementById('cs-action-btn');
+      if (actionBtn) {
+        if (hasEnoughBalance) {
+          actionBtn.className = 'btn-3d';
+          actionBtn.textContent = `Buy now · ₹${planPrice.toLocaleString('en-IN')}`;
+        } else {
+          actionBtn.className = 'btn-3d warn';
+          actionBtn.textContent = 'Confirm purchase';
+        }
+      }
+
+      const backdrop = document.getElementById('confirm-purchase-backdrop');
+      if (backdrop) backdrop.classList.add('open');
     };
 
     // ===== LIVE FIREBASE RTDB SYNC (PRODUCTS, BALANCES, BLOCK, BRANDING, FLIP) =====
