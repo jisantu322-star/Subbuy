@@ -2481,7 +2481,7 @@
       <div class="cs-note" id="cs-earnings-note">
         Your earnings (<span id="cs-earn-bal">₹0</span>) can be withdrawn but can't buy plans. Plans are bought with deposited money only.
       </div>
-      <button id="cs-action-btn" class="btn-3d warn" onclick="handleConfirmSheetAction()">Confirm purchase</button>
+      <button id="cs-action-btn" class="btn-3d warn" onclick="handleConfirmSheetAction()">Low balance · Deposit now</button>
     </div>
   </div>
 
@@ -3293,10 +3293,10 @@
       if (actionBtn) {
         if (hasEnoughBalance) {
           actionBtn.className = 'btn-3d';
-          actionBtn.textContent = `Buy now · ₹${planPrice.toLocaleString('en-IN')}`;
+          actionBtn.textContent = 'Confirm purchase';
         } else {
           actionBtn.className = 'btn-3d warn';
-          actionBtn.textContent = 'Confirm purchase';
+          actionBtn.textContent = 'Low balance · Deposit now';
         }
       }
 
@@ -3977,6 +3977,22 @@
       };
     })();
 
+
+    window.prefillDepositAmount = function(amount, planName) {
+      const amt = Math.max(0, Number(amount || 0));
+      const inp = document.getElementById('deposit-amount');
+      if (inp && amt > 0) {
+        inp.value = String(amt);
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      if (typeof prepareDepositForPlan === 'function') prepareDepositForPlan(amt, planName);
+      const cta = document.getElementById('deposit-cta');
+      if (cta && amt >= 439) {
+        cta.classList.remove('disabled');
+        cta.textContent = `Pay ₹${amt.toLocaleString('en-IN')}`;
+      }
+    };
+    
   </script>
 </body>
 </html>
