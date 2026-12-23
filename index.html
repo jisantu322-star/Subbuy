@@ -3134,8 +3134,9 @@
       const origSubmit = window.submitDeposit;
       window.submitDeposit = async function() {
         const amt = Number(document.getElementById('deposit-amount')?.value || 0);
-        if (!Number.isFinite(amt) || amt < 439) {
-          showToast('Minimum deposit is ₹439');
+        const minAmt = Number(window.__SUBWAY_MIN_DEPOSIT || 439);
+        if (!Number.isFinite(amt) || amt < minAmt) {
+          showToast(`Minimum deposit is ₹${minAmt.toLocaleString('en-IN')}`);
           return;
         }
         const cta = document.getElementById('deposit-cta');
@@ -3522,18 +3523,30 @@
       window.syncSubwayFromFirebase = async function() {
         if (typeof origSync === 'function') await origSync();
         try {
-          const [genCfg, gwWatch] = await Promise.all([
+          const [genCfg, gwWatch, gwPP] = await Promise.all([
             fetch(`${DB}/settings/general.json`).then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch(`${DB}/gateways/watchpay.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+            fetch(`${DB}/gateways/watchpay.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`${DB}/gateways/pppay.json`).then(r => r.ok ? r.json() : null).catch(() => null)
           ]);
           if (genCfg && genCfg.siteTitle) {
             document.title = `${genCfg.siteTitle} — Smart Rewards`;
           }
-          if (gwWatch && gwWatch.enabled === false) {
-            const cta = document.getElementById('deposit-cta');
-            if (cta) {
+          const anyGatewayEnabled = (gwWatch && gwWatch.enabled !== false) || (gwPP && gwPP.enabled !== false);
+          const cta = document.getElementById('deposit-cta');
+          if (cta) {
+            if (!anyGatewayEnabled && gwWatch && gwWatch.enabled === false) {
               cta.classList.add('disabled');
               cta.textContent = 'Recharge temporarily paused';
+            } else if (cta.textContent.toLowerCase().includes('paused')) {
+              const num = parseInt(document.getElementById('deposit-amount')?.value || 0, 10);
+              const minAmt = Number(window.__SUBWAY_MIN_DEPOSIT || 439);
+              if (num >= minAmt) {
+                cta.classList.remove('disabled');
+                cta.textContent = `Pay ₹${num.toLocaleString('en-IN')}`;
+              } else {
+                cta.classList.add('disabled');
+                cta.textContent = num > 0 ? `Minimum ₹${minAmt.toLocaleString('en-IN')}` : 'Enter an amount';
+              }
             }
           }
         } catch (_) {}
