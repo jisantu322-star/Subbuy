@@ -762,13 +762,13 @@
           <div class="card-head"><h3>Main Products (Plans & Images)</h3><button class="btn-green" onclick="addProductPrompt()">+ Add Product</button></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Product Name</th><th>Type</th><th>Price</th><th>Daily Income</th><th>Duration</th></tr></thead>
+              <thead><tr><th>Product Name</th><th>Type</th><th>Price</th><th>Daily Income</th><th>Duration</th><th>Action</th></tr></thead>
               <tbody id="products-tbody">
-                <tr><td>Snack Plan A</td><td><span class="pill green">Snack</span></td><td>₹439</td><td>₹406</td><td>21 day(s)</td></tr>
-                <tr><td>Snack Plan B</td><td><span class="pill green">Snack</span></td><td>₹759</td><td>₹571</td><td>12 day(s)</td></tr>
-                <tr><td>Meal Plan A</td><td><span class="pill purple">Meal</span></td><td>₹1,249</td><td>₹5,517</td><td>3 day(s)</td></tr>
-                <tr><td>Feast Plan A</td><td><span class="pill purple">Feast</span></td><td>₹1,999</td><td>₹3,252</td><td>3 day(s)</td></tr>
-                <tr><td>Feast Plan B</td><td><span class="pill purple">Feast</span></td><td>₹3,459</td><td>₹14,796</td><td>1 day(s)</td></tr>
+                <tr><td>Snack Plan A</td><td><span class="pill green">Snack</span></td><td>₹439</td><td>₹406</td><td>21 day(s)</td><td><button class="btn-sm btn-edit-bal" onclick="openEditProductModal('default_snack_a')">Edit</button></td></tr>
+                <tr><td>Snack Plan B</td><td><span class="pill green">Snack</span></td><td>₹759</td><td>₹571</td><td>12 day(s)</td><td><button class="btn-sm btn-edit-bal" onclick="openEditProductModal('default_snack_b')">Edit</button></td></tr>
+                <tr><td>Meal Plan A</td><td><span class="pill purple">Meal</span></td><td>₹1,249</td><td>₹5,517</td><td>3 day(s)</td><td><button class="btn-sm btn-edit-bal" onclick="openEditProductModal('default_meal_a')">Edit</button></td></tr>
+                <tr><td>Feast Plan A</td><td><span class="pill purple">Feast</span></td><td>₹1,999</td><td>₹3,252</td><td>3 day(s)</td><td><button class="btn-sm btn-edit-bal" onclick="openEditProductModal('default_feast_a')">Edit</button></td></tr>
+                <tr><td>Feast Plan B</td><td><span class="pill purple">Feast</span></td><td>₹3,459</td><td>₹14,796</td><td>1 day(s)</td><td><button class="btn-sm btn-edit-bal" onclick="openEditProductModal('default_feast_b')">Edit</button></td></tr>
               </tbody>
             </table>
           </div>
@@ -1228,6 +1228,51 @@
         <span style="font-size:13px;font-weight:600;">Gateway Active</span>
       </div>
       <button class="btn-green" style="width:100%;padding:11px;" onclick="saveGatewayEditLive()">Save & Sync Live</button>
+    </div>
+  </div>
+
+
+  <!-- EDIT PRODUCT MODAL -->
+  <div class="product-modal-backdrop" id="edit-product-modal" onclick="if(event.target===this) closeEditProductModal()">
+    <div class="product-modal">
+      <div class="product-modal-head">
+        <h3>Edit Product</h3>
+        <button class="modal-close-btn" onclick="closeEditProductModal()">✕</button>
+      </div>
+      <input type="hidden" id="edit-prod-key" />
+      <div style="margin-bottom:12px;">
+        <label>Product Name</label>
+        <input id="edit-prod-name" placeholder="e.g. Plan A" />
+      </div>
+      <div class="form-grid">
+        <div>
+          <label>Category / Tier</label>
+          <select id="edit-prod-tier">
+            <option value="snack">Snack Plan</option>
+            <option value="meal">Meal Plan</option>
+            <option value="feast">Feast Plan</option>
+          </select>
+        </div>
+        <div>
+          <label>Price (₹)</label>
+          <input id="edit-prod-price" type="number" min="1" />
+        </div>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label>Daily Income (₹)</label>
+          <input id="edit-prod-daily" type="number" min="1" />
+        </div>
+        <div>
+          <label>Duration (Days)</label>
+          <input id="edit-prod-days" type="number" min="1" />
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label>Image URL (optional)</label>
+        <input id="edit-prod-img" placeholder="https://..." />
+      </div>
+      <button class="btn-green" style="width:100%;padding:11px;" onclick="saveEditedProductLive()">Save & Sync Live</button>
     </div>
   </div>
 
@@ -1870,9 +1915,78 @@
       await syncAdminFromFirebase();
     };
 
+    const DEFAULT_PLAN_MAP = {
+      default_snack_a: { id: 'default_snack_a', name: 'Snack Plan A', tier: 'snack', tierLabel: 'Snack', price: 439, daily: 406, days: 21 },
+      default_snack_b: { id: 'default_snack_b', name: 'Snack Plan B', tier: 'snack', tierLabel: 'Snack', price: 759, daily: 571, days: 12 },
+      default_meal_a:  { id: 'default_meal_a',  name: 'Meal Plan A',  tier: 'meal',  tierLabel: 'Meal',  price: 1249, daily: 5517, days: 3 },
+      default_feast_a: { id: 'default_feast_a', name: 'Feast Plan A', tier: 'feast', tierLabel: 'Feast', price: 1999, daily: 3252, days: 3 },
+      default_feast_b: { id: 'default_feast_b', name: 'Feast Plan B', tier: 'feast', tierLabel: 'Feast', price: 3459, daily: 14796, days: 1 }
+    };
+
+    window.openEditProductModal = function(key) {
+      const plansObj = window.ADMIN_STATE.plans || {};
+      const p = plansObj[key] || DEFAULT_PLAN_MAP[key] || { name: '', tier: 'snack', price: 0, daily: 0, days: 1, image: '' };
+      document.getElementById('edit-prod-key').value = key;
+      document.getElementById('edit-prod-name').value = p.name || '';
+      document.getElementById('edit-prod-tier').value = String(p.tier || 'snack').toLowerCase();
+      document.getElementById('edit-prod-price').value = Number(p.price || 0);
+      document.getElementById('edit-prod-daily').value = Number(p.daily || 0);
+      document.getElementById('edit-prod-days').value = Math.max(1, Number(p.days || 1));
+      document.getElementById('edit-prod-img').value = p.image || '';
+      document.getElementById('edit-product-modal')?.classList.add('open');
+    };
+
+    window.closeEditProductModal = function() {
+      document.getElementById('edit-product-modal')?.classList.remove('open');
+    };
+
+    window.saveEditedProductLive = async function() {
+      const key = document.getElementById('edit-prod-key')?.value || '';
+      if (!key) return;
+      const name = (document.getElementById('edit-prod-name')?.value || '').trim();
+      const tier = String(document.getElementById('edit-prod-tier')?.value || 'snack').toLowerCase();
+      const tierLabel = (window.ADMIN_TIER_LABELS && window.ADMIN_TIER_LABELS[tier]) || tier;
+      const price = Number(document.getElementById('edit-prod-price')?.value || 0);
+      const daily = Number(document.getElementById('edit-prod-daily')?.value || 0);
+      const days = Math.max(1, parseInt(document.getElementById('edit-prod-days')?.value || '1', 10));
+      const image = (document.getElementById('edit-prod-img')?.value || '').trim();
+
+      if (!name) return showToast('Enter product name');
+      if (!price || price <= 0) return showToast('Enter valid price');
+      if (!daily || daily <= 0) return showToast('Enter valid daily income');
+
+      const existing = (window.ADMIN_STATE.plans && window.ADMIN_STATE.plans[key]) || DEFAULT_PLAN_MAP[key] || {};
+      const payload = Object.assign({}, existing, {
+        id: key,
+        name,
+        tier,
+        tierLabel,
+        type: tier === 'feast' ? 'vip' : 'normal',
+        price,
+        daily,
+        days,
+        image,
+        updatedAt: new Date().toISOString()
+      });
+
+      await dbPut(`plans/${encodeURIComponent(key)}`, payload);
+      window.ADMIN_STATE.plans = Object.assign({}, window.ADMIN_STATE.plans || {}, { [key]: payload });
+      renderAdminProducts();
+      closeEditProductModal();
+      if (typeof pingLiveWebsiteRefresh === 'function') pingLiveWebsiteRefresh();
+      showToast('Product updated & synced live!');
+    };
+
     function renderAdminProducts() {
       const tbody = document.getElementById('products-tbody');
       if (!tbody) return;
+      const table = tbody.closest('table');
+      if (table) {
+        const headRow = table.querySelector('thead tr');
+        if (headRow && headRow.children.length < 6) {
+          headRow.insertAdjacentHTML('beforeend', '<th>Action</th>');
+        }
+      }
       const plansObj = window.ADMIN_STATE.plans || {};
       const entries = Object.entries(plansObj).filter(([, v]) => v && typeof v === 'object');
       if (!entries.length) return;
@@ -1880,15 +1994,21 @@
         const tier = String(p.tier || p.type || 'snack').toLowerCase();
         const label = p.tierLabel || tier;
         const pillCls = (tier === 'feast' || tier === 'vip') ? 'purple' : 'green';
+        const safeKey = String(key).replace(/'/g, "\'");
         return `<tr>
           <td><strong>${p.name || key}</strong></td>
           <td><span class="pill ${pillCls}">${label}</span></td>
           <td>₹${Number(p.price || 0).toLocaleString('en-IN')}</td>
           <td>₹${Number(p.daily || 0).toLocaleString('en-IN')}</td>
-          <td>${Number(p.days || 1)} day(s) <button class="btn-sm btn-reject" style="margin-left:8px;" onclick="deleteAdminPlan('${key}')">Delete</button></td>
+          <td>${Number(p.days || 1)} day(s)</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn-sm btn-edit-bal" style="display:inline-block;padding:5px 10px;border-radius:6px;background:#e0f2fe;color:#0369a1;font-weight:700;margin-right:6px;" onclick="openEditProductModal('${safeKey}')">Edit</button>
+            <button type="button" class="btn-sm btn-reject" style="display:inline-block;padding:5px 10px;border-radius:6px;" onclick="deleteAdminPlan('${safeKey}')">Delete</button>
+          </td>
         </tr>`;
       }).join('');
     }
+    window.renderAdminProducts = renderAdminProducts;
 
     window.addProductPrompt = function() {
       openAddProductModal();
