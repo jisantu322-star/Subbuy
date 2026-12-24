@@ -1082,6 +1082,35 @@
           <button class="btn-green" onclick="saveInviteSettings()">💾 Save All Invite Settings</button>
         </div>
 
+
+        <div class="card" id="withdraw-ladder-card">
+          <div class="card-head">
+            <h3 style="margin:0;">🪜 Withdrawal Recharge Ladder (Firebase RTDB)</h3>
+            <label style="display:flex;align-items:center;gap:8px;margin:0;">
+              <span style="font-size:12px;font-weight:700;">Enable</span>
+              <label class="switch"><input id="wl-enabled" type="checkbox" /><span class="slider"></span></label>
+            </label>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label>Mode</label>
+              <select id="wl-mode">
+                <option value="total_recharge">Total Recharge (cumulative)</option>
+                <option value="per_withdraw_step">Per Withdraw Step (1st, 2nd, 3rd...)</option>
+              </select>
+            </div>
+            <div>
+              <label>Recharge Steps (₹, comma separated)</label>
+              <input id="wl-steps" value="1000, 1500, 2500" placeholder="1000, 1500, 2500" />
+            </div>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label>Block Message ({target} = next required recharge)</label>
+            <input id="wl-message" value="Complete ₹{target} recharge to withdraw" />
+          </div>
+          <button class="btn-green" onclick="saveWithdrawLadderSettings()">💾 Save Withdrawal Ladder</button>
+        </div>
+
         <div class="card">
           <h3 style="margin-bottom:12px;">📢 Important Notice & Telegram</h3>
           <div class="form-grid">
@@ -2314,6 +2343,46 @@
     };
 
     setTimeout(() => { if (typeof syncAdminFromFirebase === 'function') syncAdminFromFirebase(); }, 300);
+
+
+    // ===== WITHDRAWAL RECHARGE LADDER (ADMIN -> FIREBASE RTDB) =====
+    window.saveWithdrawLadderSettings = async function() {
+      const enabled = !!document.getElementById('wl-enabled')?.checked;
+      const mode = document.getElementById('wl-mode')?.value || 'total_recharge';
+      const rawSteps = (document.getElementById('wl-steps')?.value || '1000, 1500, 2500')
+        .split(',')
+        .map(s => Number(String(s).replace(/[^0-9.]/g, '')))
+        .filter(n => Number.isFinite(n) && n > 0);
+      const steps = rawSteps.length ? rawSteps : [1000, 1500, 2500];
+      const message = (document.getElementById('wl-message')?.value || '').trim() || 'Complete ₹{target} recharge to withdraw';
+
+      const payload = { enabled, mode, steps, message, updatedAt: new Date().toISOString() };
+      await dbPut('settings/withdrawLadder', payload);
+      try { localStorage.setItem('subway_withdraw_ladder', JSON.stringify(payload)); } catch (_) {}
+      pingLiveWebsiteRefresh();
+      showToast('Withdrawal Ladder synced to Firebase!');
+    };
+
+    const _origSyncAdminLadder = window.syncAdminFromFirebase;
+    window.syncAdminFromFirebase = async function() {
+      if (typeof _origSyncAdminLadder === 'function') await _origSyncAdminLadder();
+      const wl = await dbGet('settings/withdrawLadder');
+      if (wl && typeof wl === 'object') {
+        if (document.getElementById('wl-enabled') && document.activeElement !== document.getElementById('wl-enabled')) {
+          document.getElementById('wl-enabled').checked = wl.enabled === true;
+        }
+        if (document.getElementById('wl-mode') && document.activeElement !== document.getElementById('wl-mode')) {
+          document.getElementById('wl-mode').value = wl.mode || 'total_recharge';
+        }
+        if (document.getElementById('wl-steps') && document.activeElement !== document.getElementById('wl-steps')) {
+          const arr = Array.isArray(wl.steps) ? wl.steps : [1000, 1500, 2500];
+          document.getElementById('wl-steps').value = arr.join(', ');
+        }
+        if (document.getElementById('wl-message') && document.activeElement !== document.getElementById('wl-message')) {
+          document.getElementById('wl-message').value = wl.message || 'Complete ₹{target} recharge to withdraw';
+        }
+      }
+    };
 
   </script>
 </body>
