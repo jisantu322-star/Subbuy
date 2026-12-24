@@ -2972,26 +2972,79 @@
       showToast('Referral link copied!');
     }
 
-    // Leaderboard
-    const users = [
-      ['1', 'Nikhil', '₹16,800', '₹45,700'],
-      ['2', 'Diya', '₹18,900', '₹96,600'],
-      ['4', 'Tanya', '₹12,400', '₹67,100'],
-      ['5', 'Arjun', '₹7,100', '₹34,300'],
-      ['6', 'Aditya', '₹16,300', '₹76,600'],
-      ['7', 'Kavya', '₹12,000', '₹28,700'],
-      ['8', 'Manav', '₹8,400', '₹38,200'],
-      ['9', 'Saanvi', '₹13,100', '₹37,900'],
-      ['10', 'Shreya', '₹5,400', '₹27,400']
+    // Leaderboard (Rotating on each page refresh + live timer)
+    const leaderboardPools = [
+      [
+        ['1', 'Nikhil', '₹16,800', '₹45,700'],
+        ['2', 'Diya', '₹18,900', '₹96,600'],
+        ['3', 'Rohan', '₹14,200', '₹52,400'],
+        ['4', 'Tanya', '₹12,400', '₹67,100'],
+        ['5', 'Arjun', '₹7,100', '₹34,300'],
+        ['6', 'Aditya', '₹16,300', '₹76,600'],
+        ['7', 'Kavya', '₹12,000', '₹28,700'],
+        ['8', 'Manav', '₹8,400', '₹38,200'],
+        ['9', 'Saanvi', '₹13,100', '₹37,900'],
+        ['10', 'Shreya', '₹5,400', '₹27,400']
+      ],
+      [
+        ['1', 'Aarav', '₹21,500', '₹64,200'],
+        ['2', 'Priya', '₹19,400', '₹88,900'],
+        ['3', 'Vikram', '₹15,600', '₹49,100'],
+        ['4', 'Ananya', '₹13,800', '₹57,300'],
+        ['5', 'Kabir', '₹9,200', '₹39,800'],
+        ['6', 'Meera', '₹17,100', '₹71,400'],
+        ['7', 'Dev', '₹11,900', '₹33,200'],
+        ['8', 'Neha', '₹10,300', '₹42,600'],
+        ['9', 'Ishan', '₹14,700', '₹46,500'],
+        ['10', 'Riya', '₹6,800', '₹31,900']
+      ],
+      [
+        ['1', 'Siddharth', '₹24,000', '₹92,300'],
+        ['2', 'Pooja', '₹18,200', '₹78,500'],
+        ['3', 'Karan', '₹16,100', '₹54,800'],
+        ['4', 'Simran', '₹12,900', '₹61,200'],
+        ['5', 'Harsh', '₹8,600', '₹36,700'],
+        ['6', 'Tara', '₹15,400', '₹69,400'],
+        ['7', 'Yash', '₹11,300', '₹29,900'],
+        ['8', 'Aditi', '₹9,700', '₹41,100'],
+        ['9', 'Arman', '₹13,500', '₹44,800'],
+        ['10', 'Nandini', '₹7,400', '₹33,600']
+      ]
     ];
-    document.getElementById('leaderboard-list').innerHTML = users.map(u => `
-      <div class="lb-row">
-        <span class="lb-rank">${u[0]}</span>
-        <span class="lb-name">${u[1]}</span>
-        <div class="lb-col"><div class="lb-val">${u[2]}</div><div class="lb-lbl">Deposit</div></div>
-        <div class="lb-col"><div class="lb-val green">${u[3]}</div><div class="lb-lbl">Withdrawal</div></div>
-      </div>
-    `).join('');
+
+    function renderRotatingLeaderboard() {
+      const lbEl = document.getElementById('leaderboard-list');
+      if (!lbEl) return;
+      let batchIdx = 0;
+      try {
+        const prev = parseInt(localStorage.getItem('subway_lb_batch_idx') || '-1', 10);
+        batchIdx = (prev + 1) % leaderboardPools.length;
+        localStorage.setItem('subway_lb_batch_idx', String(batchIdx));
+      } catch (_) {
+        batchIdx = Math.floor(Math.random() * leaderboardPools.length);
+      }
+      const list = leaderboardPools[batchIdx] || leaderboardPools[0];
+      lbEl.innerHTML = list.map(u => `
+        <div class="lb-row">
+          <span class="lb-rank">${u[0]}</span>
+          <span class="lb-name">${u[1]}</span>
+          <div class="lb-col"><div class="lb-val">${u[2]}</div><div class="lb-lbl">Deposit</div></div>
+          <div class="lb-col"><div class="lb-val green">${u[3]}</div><div class="lb-lbl">Withdrawal</div></div>
+        </div>
+      `).join('');
+    }
+    renderRotatingLeaderboard();
+
+    (function startLeaderboardTimer() {
+      const timerEl = document.querySelector('#screen-home .lb-timer');
+      if (!timerEl) return;
+      let sec = 59;
+      timerEl.textContent = '⏱ 0:59';
+      setInterval(() => {
+        sec = sec <= 1 ? 59 : sec - 1;
+        timerEl.textContent = `⏱ 0:${String(sec).padStart(2, '0')}`;
+      }, 1000);
+    })();
 
     // Plans
     const plansData = {
