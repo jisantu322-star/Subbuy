@@ -4800,6 +4800,7 @@
       let cachedWithdrawals = [];
       let cachedRecharges = [];
       let cachedPlans = [];
+      let cachedPayoutLogs = [];
 
       function getHistPhone() {
         try {
@@ -4901,19 +4902,70 @@
           });
         });
 
-        plans.forEach(p => {
+        const loggedPlanIds = new Set(
+          cachedPayoutLogs.map(l => String(l.planId || '')).filter(Boolean)
+        );
+        const loggedPlanNames = new Set(
+          cachedPayoutLogs.map(l => String(l.planName || '').trim().toLowerCase()).filter(Boolean)
+        );
+
+        cachedPayoutLogs.forEach((l, i) => {
+          const rawTs = l.at ? Date.parse(l.at) : NaN;
+          const dateTs = l.dateKey ? Date.parse(`${l.dateKey}T00:00:00`) : 0;
+          const ts = Number.isFinite(rawTs) ? rawTs : (Number.isFinite(dateTs) ? dateTs + i : 0);
+          const pName = l.planName || l.name || 'Plan';
+          const amt = Number(l.amount || 0);
           items.push({
-            type: 'plans',
-            ts: Number(String(p.id || '').replace(/\D/g, '').slice(-13)) || 0,
+            type: 'earnings',
+            ts,
             html: `
               <div class="myplan-card" style="margin-bottom:12px;">
                 <div class="myplan-top">
-                  <span class="myplan-name">${p.planName || p.name || 'Plan'}</span>
-                  <span class="myplan-badge">Active</span>
+                  <span class="myplan-name">${pName} · Income +${formatMoneyShort(amt)}</span>
+                  <span class="myplan-badge">Credited</span>
                 </div>
-                <div style="font-size:12px;color:var(--muted);">Price: ${formatMoneyShort(p.price)} · Daily: ${formatMoneyShort(p.daily)} · ${p.boughtAt || p.date || ''}</div>
+                <div style="font-size:12px;color:var(--muted);">Withdrawal Balance · ${l.date || l.dateKey || ''}</div>
               </div>`
           });
+        });
+
+        plans.forEach((p, idx) => {
+          const pId = String(p.id || p.orderId || '');
+          const pName = p.planName || p.name || 'Plan';
+          const pNameLower = String(pName).trim().toLowerCase();
+          const hasLog = (pId && loggedPlanIds.has(pId)) || (pNameLower && loggedPlanNames.has(pNameLower));
+          const earned = Number(p.earnedSoFar || 0);
+          const daily = Number(p.daily || 0);
+          const ts = Number(pId.replace(/\D/g, '').slice(-13)) || (idx + 1);
+
+          items.push({
+            type: 'plans',
+            ts,
+            html: `
+              <div class="myplan-card" style="margin-bottom:12px;">
+                <div class="myplan-top">
+                  <span class="myplan-name">${pName}</span>
+                  <span class="myplan-badge">Active</span>
+                </div>
+                <div style="font-size:12px;color:var(--muted);">Price: ${formatMoneyShort(p.price)} · Daily: ${formatMoneyShort(daily)} · ${p.boughtAt || p.date || ''}</div>
+              </div>`
+          });
+
+          if (!hasLog && (earned > 0 || p.lastPayoutDate)) {
+            const incAmt = earned > 0 ? earned : daily;
+            items.push({
+              type: 'earnings',
+              ts: ts + 1,
+              html: `
+                <div class="myplan-card" style="margin-bottom:12px;">
+                  <div class="myplan-top">
+                    <span class="myplan-name">${pName} · Income +${formatMoneyShort(incAmt)}</span>
+                    <span class="myplan-badge">Credited</span>
+                  </div>
+                  <div style="font-size:12px;color:var(--muted);">Withdrawal Balance · ${p.lastPayoutDate || p.boughtAt || p.date || ''}</div>
+                </div>`
+            });
+          }
         });
 
         items.sort((a, b) => b.ts - a.ts);
@@ -4945,7 +4997,7 @@
           btn.parentElement.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
           btn.classList.add('active');
           const lbl = String(btn.textContent || 'All').trim().toLowerCase();
-          currentHistoryFilter = lbl === 'earnings' ? 'plans' : lbl;
+          currentHistoryFilter = lbl;
         }
         renderHistoryItems();
       };
@@ -4954,10 +5006,11 @@
         const phone = getHistPhone();
         renderHistoryItems();
         try {
-          const [wdObj, rcObj, uObj] = await Promise.all([
+          const [wdObj, rcObj, uObj, plObj] = await Promise.all([
             fetch(`${DB}/withdrawals.json`).then(r => r.ok ? r.json() : null).catch(() => null),
             fetch(`${DB}/recharges.json`).then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch(`${DB}/users/${encodeURIComponent(phone)}.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+            fetch(`${DB}/users/${encodeURIComponent(phone)}.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+            fetch(`${DB}/payoutLogs.json`).then(r => r.ok ? r.json() : null).catch(() => null)
           ]);
           if (wdObj && typeof wdObj === 'object') {
             cachedWithdrawals = Object.values(wdObj).filter(w => w && String(w.phone || w.user || '').replace(/\D/g, '') === phone);
@@ -4968,6 +5021,20 @@
           if (uObj && typeof uObj === 'object' && uObj.plans && typeof uObj.plans === 'object') {
             cachedPlans = Object.values(uObj.plans).filter(p => p && typeof p === 'object');
           }
+          const logs = [];
+          if (plObj && typeof plObj === 'object') {
+            Object.entries(plObj).forEach(([dateKey, dayMap]) => {
+              if (!dayMap || typeof dayMap !== 'object') return;
+              Object.entries(dayMap).forEach(([logKey, entry]) => {
+                if (!entry || typeof entry !== 'object') return;
+                const pMatch = String(entry.phone || '').replace(/\D/g, '') === phone || String(logKey).startsWith(phone + '_');
+                if (pMatch) {
+                  logs.push(Object.assign({ id: `${dateKey}_${logKey}`, dateKey }, entry));
+                }
+              });
+            });
+          }
+          cachedPayoutLogs = logs;
           renderHistoryItems();
         } catch (_) {}
       }
