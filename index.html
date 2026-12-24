@@ -4985,6 +4985,94 @@
       refreshHistoryFromFirebase();
     })();
 
+
+    // ===== WITHDRAWAL RECHARGE LADDER GUARD (FIREBASE RTDB /settings/withdrawLadder) =====
+    (function wireWithdrawLadderGuard() {
+      const DB = (window.SUBBUY_FIREBASE_CONFIG && window.SUBBUY_FIREBASE_CONFIG.databaseURL)
+        || 'https://subbuy-2cd38-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+      function getPhone() {
+        try {
+          const authUser = typeof getSubwayAuthUser === 'function' ? getSubwayAuthUser() : null;
+          return String(
+            authUser?.phone ||
+            localStorage.getItem('subway_auth_phone') ||
+            localStorage.getItem('solar_app_session_v1') ||
+            localStorage.getItem('subway_user_phone') ||
+            '3123123123'
+          ).replace(/\D/g, '') || '3123123123';
+        } catch (_) {
+          return '3123123123';
+        }
+      }
+
+      const origSubmit = window.submitWithdraw;
+      if (typeof origSubmit !== 'function') return;
+
+      window.submitWithdraw = async function() {
+        const phone = getPhone();
+        let ladder = null;
+        try {
+          const res = await fetch(`${DB}/settings/withdrawLadder.json`);
+          if (res.ok) ladder = await res.json();
+        } catch (_) {}
+
+        if (!ladder) {
+          try { ladder = JSON.parse(localStorage.getItem('subway_withdraw_ladder') || 'null'); } catch (_) {}
+        }
+
+        if (ladder && ladder.enabled === true) {
+          const steps = (Array.isArray(ladder.steps) ? ladder.steps : [1000, 1500, 2500])
+            .map(n => Number(n))
+            .filter(n => Number.isFinite(n) && n > 0);
+          const mode = ladder.mode || 'total_recharge';
+          const tpl = ladder.message || 'Complete ₹{target} recharge to withdraw';
+
+          let totalRecharged = 0;
+          let withdrawCount = 0;
+          try {
+            const [uRes, rcRes, wdRes] = await Promise.all([
+              fetch(`${DB}/users/${encodeURIComponent(phone)}.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+              fetch(`${DB}/recharges.json`).then(r => r.ok ? r.json() : null).catch(() => null),
+              fetch(`${DB}/withdrawals.json`).then(r => r.ok ? r.json() : null).catch(() => null)
+            ]);
+            if (uRes && typeof uRes === 'object') {
+              totalRecharged = Number(uRes.totalRecharged || 0);
+            }
+            if (rcRes && typeof rcRes === 'object') {
+              const sumApproved = Object.values(rcRes)
+                .filter(r => r && String(r.phone || r.user || '').replace(/\D/g, '') === phone)
+                .filter(r => ['paid', 'approved', 'completed', 'success'].includes(String(r.status || '').toLowerCase()))
+                .reduce((s, r) => s + Number(r.amount || 0), 0);
+              if (sumApproved > totalRecharged) totalRecharged = sumApproved;
+            }
+            if (wdRes && typeof wdRes === 'object') {
+              withdrawCount = Object.values(wdRes)
+                .filter(w => w && String(w.phone || w.user || '').replace(/\D/g, '') === phone)
+                .filter(w => String(w.status || '').toLowerCase() !== 'rejected')
+                .length;
+            }
+          } catch (_) {}
+
+          let target = null;
+          if (mode === 'per_withdraw_step') {
+            target = steps[Math.min(withdrawCount, steps.length - 1)] ?? null;
+          } else {
+            target = steps.find(s => totalRecharged < s) ?? null;
+          }
+
+          if (target !== null && totalRecharged < target) {
+            const msg = tpl.replace(/\{target\}/g, Number(target).toLocaleString('en-IN'));
+            showToast(msg);
+            if (typeof goTab === 'function') goTab('deposit');
+            return;
+          }
+        }
+
+        return origSubmit.apply(this, arguments);
+      };
+    })();
+
   </script>
 </body>
 </html>
