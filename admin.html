@@ -762,7 +762,7 @@
           <div class="card-head"><h3>Main Products (Plans & Images)</h3><button class="btn-green" onclick="addProductPrompt()">+ Add Product</button></div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Product Name</th><th>Type</th><th>Price</th><th>Daily Income</th><th>Duration</th><th>Action</th></tr></thead>
+              <thead><tr><th>Image</th><th>Product Name</th><th>Type</th><th>Price</th><th>Daily Income</th><th>Duration</th><th>Action</th></tr></thead>
               <tbody id="products-tbody">
                 <tr><td>Snack Plan A</td><td><span class="pill green">Snack</span></td><td>₹439</td><td>₹406</td><td>21 day(s)</td><td><button class="btn-sm btn-edit-bal" onclick="openEditProductModal('default_snack_a')">Edit</button></td></tr>
                 <tr><td>Snack Plan B</td><td><span class="pill green">Snack</span></td><td>₹759</td><td>₹571</td><td>12 day(s)</td><td><button class="btn-sm btn-edit-bal" onclick="openEditProductModal('default_snack_b')">Edit</button></td></tr>
@@ -1195,9 +1195,19 @@
           <input id="prod-days-input" type="number" min="1" value="2" />
         </div>
       </div>
-      <div style="margin-bottom:12px;">
-        <label>Image URL (optional)</label>
-        <input id="prod-img-input" placeholder="https://..." />
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div>
+          <label>Image URL (optional)</label>
+          <input id="prod-img-input" placeholder="https://..." oninput="previewProductModalImg('prod-img-input','prev-prod-add-img')" />
+        </div>
+        <div>
+          <label>Upload from Phone</label>
+          <input id="prod-img-file" type="file" accept="image/*" onchange="handleImageUpload(this, 'prod-img-input'); setTimeout(()=>previewProductModalImg('prod-img-input','prev-prod-add-img'),50)" />
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        <img id="prev-prod-add-img" src="" alt="" style="width:52px;height:52px;border-radius:10px;object-fit:cover;border:1px solid #d1d5db;display:none;" />
+        <span style="font-size:11.5px;color:#6b7280;">Product Image Preview</span>
       </div>
       <button class="btn-green" style="width:100%;padding:11px;margin-top:4px;" onclick="saveNewProductFromModal()">Save Product</button>
     </div>
@@ -1268,9 +1278,19 @@
           <input id="edit-prod-days" type="number" min="1" />
         </div>
       </div>
-      <div style="margin-bottom:12px;">
-        <label>Image URL (optional)</label>
-        <input id="edit-prod-img" placeholder="https://..." />
+      <div class="form-grid" style="margin-bottom:12px;">
+        <div>
+          <label>Image URL (optional)</label>
+          <input id="edit-prod-img" placeholder="https://..." oninput="previewProductModalImg('edit-prod-img','prev-prod-edit-img')" />
+        </div>
+        <div>
+          <label>Upload from Phone</label>
+          <input id="edit-prod-img-file" type="file" accept="image/*" onchange="handleImageUpload(this, 'edit-prod-img'); setTimeout(()=>previewProductModalImg('edit-prod-img','prev-prod-edit-img'),50)" />
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+        <img id="prev-prod-edit-img" src="" alt="" style="width:52px;height:52px;border-radius:10px;object-fit:cover;border:1px solid #d1d5db;display:none;" />
+        <span style="font-size:11.5px;color:#6b7280;">Product Image Preview</span>
       </div>
       <button class="btn-green" style="width:100%;padding:11px;" onclick="saveEditedProductLive()">Save & Sync Live</button>
     </div>
@@ -1933,6 +1953,7 @@
       document.getElementById('edit-prod-daily').value = Number(p.daily || 0);
       document.getElementById('edit-prod-days').value = Math.max(1, Number(p.days || 1));
       document.getElementById('edit-prod-img').value = p.image || '';
+      if (typeof previewProductModalImg === 'function') previewProductModalImg('edit-prod-img','prev-prod-edit-img');
       document.getElementById('edit-product-modal')?.classList.add('open');
     };
 
@@ -1995,7 +2016,11 @@
         const label = p.tierLabel || tier;
         const pillCls = (tier === 'feast' || tier === 'vip') ? 'purple' : 'green';
         const safeKey = String(key).replace(/'/g, "\'");
+        const imgHtml = p.image
+          ? `<img src="${p.image}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover;border:1px solid #e5e7eb;" />`
+          : `<div style="width:44px;height:44px;border-radius:10px;background:#e6f7ee;color:#008244;display:flex;align-items:center;justify-content:center;font-size:18px;">🥪</div>`;
         return `<tr>
+          <td>${imgHtml}</td>
           <td><strong>${p.name || key}</strong></td>
           <td><span class="pill ${pillCls}">${label}</span></td>
           <td>₹${Number(p.price || 0).toLocaleString('en-IN')}</td>
@@ -2502,6 +2527,15 @@
           document.getElementById('wl-message').value = wl.message || 'Complete ₹{target} recharge to withdraw';
         }
       }
+    };
+
+
+    window.previewProductModalImg = function(inputId, imgId) {
+      const url = (document.getElementById(inputId)?.value || '').trim();
+      const img = document.getElementById(imgId);
+      if (!img) return;
+      if (url) { img.src = url; img.style.display = 'block'; }
+      else { img.src = ''; img.style.display = 'none'; }
     };
 
   </script>
